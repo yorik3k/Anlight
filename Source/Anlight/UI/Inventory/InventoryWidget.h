@@ -6,13 +6,14 @@
 #include "Blueprint/UserWidget.h"
 #include "InventoryWidget.generated.h"
 
+// Forvard-declaration
 class UInventoryComponent;
 class UButton;
 class UImage;
 class UTextBlock;
 class UCanvasPanel;  
 class UNutritionComponent;
-
+class URadiationComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryWidgetClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemUsed, FName, ItemId);
@@ -84,6 +85,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidget), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> Thirst_capacity;
 
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidget), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> RadCapacityZivert;
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeDestruct() override;
@@ -133,7 +137,12 @@ private:
 
 	UFUNCTION()
 	void UpdateThirstText(float CurrentThirst, float MaxThirst);
-	// В private:
+	
 	FName EquippedWeaponSling = NAME_None;
 	FName EquippedWeaponSecondary = NAME_None;
+
+	UPROPERTY()
+	TObjectPtr<URadiationComponent> RadiationComponent;
+	UFUNCTION()
+	void UpdateRadiationText(float CurrentRadiation, float MaxRadiation);
 };
