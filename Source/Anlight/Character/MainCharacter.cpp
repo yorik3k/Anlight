@@ -9,6 +9,7 @@
 #include "Character/Movement/SprintComponent.h"
 #include "Character/Movement/JumpComponent.h"
 #include "Nutrition/NutritionComponent.h"
+#include "Components/Radiation/RadiationComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
@@ -47,6 +48,8 @@ AMainCharacter::AMainCharacter()
     FP_Camera->SetRelativeLocation(FVector(0, 0, 0));
     FP_Camera->bUsePawnControlRotation = true;
 
+    //
+    // === КОМПОНЕНТЫ ==
     HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
     StaminaComponent = CreateDefaultSubobject<UStaminaComponent>(TEXT("StaminaComponent"));
     SprintComponent = CreateDefaultSubobject<USprintComponent>(TEXT("SprintComponent"));
@@ -54,7 +57,7 @@ AMainCharacter::AMainCharacter()
     InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
     EffectManager = CreateDefaultSubobject<UEffectManager>(TEXT("EffectManager"));
     NutritionComponent = CreateDefaultSubobject<UNutritionComponent>(TEXT("NutritionComponent"));
-
+    RadiationComponent = CreateDefaultSubobject<URadiationComponent>(TEXT("RadiationComponent"));
     
     InteractionPromptWidgetClass = UInteractionPromptWidget::StaticClass();
 }
@@ -99,6 +102,16 @@ void AMainCharacter::BeginPlay()
     {
         NutritionComponent->SetHealthComponent(HealthComponent);
         NutritionComponent->SetEffectManager(EffectManager);
+    }
+    if (RadiationComponent)
+    {
+        RadiationComponent->SetHealthComponent(HealthComponent);
+        RadiationComponent->SetEffectManager(EffectManager);
+
+        if (HealthComponent)
+        {
+            HealthComponent->SetRadiationComponent(RadiationComponent);
+        }
     }
 
     InitializeInventoryInterface();
@@ -462,6 +475,25 @@ void AMainCharacter::UseItem(FName ItemId)
             if (NutritionComponent)
             {
                 NutritionComponent->Drink(Stack.Definition->HydrationValue);
+                InventoryComponent->RemoveItem(ItemId, 1);
+            }
+            break;
+        case EItemUsageType::Radioprotector:
+            if (HealthComponent)
+            {
+                HealthComponent->UseRadioprotector(
+                    Stack.Definition->ProtectionPercent,
+                    Stack.Definition->Duration);
+                InventoryComponent->RemoveItem(ItemId, 1);
+            }
+            break;
+
+        case EItemUsageType::Radioreducer:
+            if (HealthComponent)
+            {
+                HealthComponent->UseRadioreducer(
+                    Stack.Definition->ReductionPerSecond,
+                    Stack.Definition->Duration);
                 InventoryComponent->RemoveItem(ItemId, 1);
             }
             break;

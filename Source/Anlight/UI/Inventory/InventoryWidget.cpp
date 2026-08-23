@@ -10,6 +10,7 @@
 #include "Components/Image.h"
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Nutrition/NutritionComponent.h"
+#include "Components/Radiation/RadiationComponent.h"
 #include "Character/MainCharacter.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -94,6 +95,11 @@ void UInventoryWidget::NativeDestruct()
 		Inventory->OnInventoryChanged.RemoveDynamic(this, &UInventoryWidget::RefreshInventory);
 	}
 
+	if (RadiationComponent)
+	{
+		RadiationComponent->OnRadiationChanged.RemoveDynamic(this, &UInventoryWidget::UpdateRadiationText);
+	}
+
 	Super::NativeDestruct();
 }
 
@@ -117,7 +123,18 @@ void UInventoryWidget::InitializeInventory(UInventoryComponent* InInventory)
 			NutritionComponent->OnHungerChanged.AddDynamic(this, &UInventoryWidget::UpdateHungerText);
 			NutritionComponent->OnThirstChanged.AddDynamic(this, &UInventoryWidget::UpdateThirstText);
 		}
+
+		RadiationComponent = MainChar->RadiationComponent;
+		if (RadiationComponent)
+		{
+			RadiationComponent->OnRadiationChanged.AddDynamic(this, &UInventoryWidget::UpdateRadiationText);
+
+			UpdateRadiationText(
+				RadiationComponent->GetCurrentRadiation(),
+				RadiationComponent->GetMaxRadiation());
+		}
 	}
+
 
 	RefreshInventory();
 }
@@ -137,6 +154,18 @@ void UInventoryWidget::UpdateThirstText(float CurrentThirst, float MaxThirst)
 	{
 		Thirst_capacity->SetText(FText::FromString(
 			FString::Printf(TEXT("%.0f / %.0f"), CurrentThirst, MaxThirst)));
+	}
+}
+
+void UInventoryWidget::UpdateRadiationText(float CurrentRadiation, float MaxRadiation)
+{
+	if (RadCapacityZivert)
+	{
+		// Конвертируем в Зиверты (делим на 1000)
+		float Sieverts = CurrentRadiation / 1000.0f;
+
+		RadCapacityZivert->SetText(FText::FromString(
+			FString::Printf(TEXT("%.2f Зв"), Sieverts)));
 	}
 }
 

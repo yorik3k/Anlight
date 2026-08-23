@@ -22,6 +22,7 @@ class UInventoryItemDefinition;
 class AInventoryWorldItem;
 class UEffectManager;
 class UNutritionComponent;
+class URadiationComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeathSignature);
 
@@ -71,6 +72,10 @@ public:
     // jump
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Movement")
     UJumpComponent* JumpComponent;
+
+    // ===== РАДИАЦИЯ =====
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
+    URadiationComponent* RadiationComponent;
 
     // ===== ИНВЕНТАРЬ =====
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")

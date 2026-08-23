@@ -32,5 +32,7 @@ enum class EAnlightStat : uint8
     HealingEfficiency      UMETA(DisplayName = "Healing Efficiency"),
     BleedingResistance     UMETA(DisplayName = "Bleeding Resistance"),
     ToxinResistance        UMETA(DisplayName = "Toxin Resistance"),
-    ToxinReductionRate     UMETA(DisplayName = "Toxin Reduction Rate")
+    ToxinReductionRate     UMETA(DisplayName = "Toxin Reduction Rate"),
+
+    RadiationResistance    UMETA(DisplayName = "Radiation Resistance")
 };

@@ -19,7 +19,10 @@ enum class EItemUsageType : uint8
 	PainkillerItem,     // Обезболивающее (снимает дебаффы, может давать отравление)
 	Antidote,           // Антидот (снижает токсичность)
 	Food,               // Еда (восстанавливает сытость)
-	Water               // Вода (утоляет жажду)
+	Water,              // Вода (утоляет жажду)
+	Radioprotector,     // Радиопротектор (снижает накопление радиации)
+	Radioreducer        // Декорпоратор (выводит накопленную радиацию)
+
 };
 
 UCLASS(BlueprintType)
@@ -74,6 +77,14 @@ public:
 	// Длительность эффекта (сек) — для обезболивающих
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Medicine")
 	float Duration = 0.0f;
+
+	// === параметры радиопротекторов и декорпоратора
+	// процент защиты (0.5 = 50%)
+	UPROPERTY(EditAnywhere,BlueprintReadOnly,Category = "Item | Radiation")
+	float ProtectionPercent = 0.5f;
+	// вывод радиации в секунду
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Radiation")
+	float ReductionPerSecond = 2.0f;
 
 	// ===== ПАРАМЕТРЫ ЕДЫ =====
 	// Сколько сытости восстанавливает

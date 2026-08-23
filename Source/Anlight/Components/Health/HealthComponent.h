@@ -9,6 +9,7 @@
 #include "HealthComponent.generated.h"
 
 class UEffectManager;
+class URadiationComponent;
 
 // ===== ДЕЛЕГАТЫ =====
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHealthDepletedSignature);
@@ -163,7 +164,16 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Health|Medicine")
     void UseAntidote(float ToxicityReduction, float Duration);
 
+    // Радиопротектор
+    UFUNCTION(BlueprintCallable, Category = "Health|Medicine")
+    void UseRadioprotector(float ProtectionPercent, float Duration);
 
+    // Декорпоратор
+    UFUNCTION(BlueprintCallable, Category = "Health|Medicine")
+    void UseRadioreducer(float ReductionPerSecond, float Duration);
+
+    UFUNCTION(BlueprintCallable, Category = "Health")
+    void SetRadiationComponent(URadiationComponent* InRadiation);
 
 protected:
     virtual void BeginPlay() override;
@@ -198,6 +208,9 @@ private:
 
     UFUNCTION()
     void OnRep_BodyStates();
+
+    UPROPERTY()
+    class URadiationComponent* RadiationComponent = nullptr;
 
 public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

@@ -1,6 +1,7 @@
 ﻿// HealthComponent.cpp
 #include "Components/Health/HealthComponent.h"
 #include "Components/EffectManager/EffectManager.h"
+#include "Components/Radiation/RadiationComponent.h"
 #include "Core/FAnlightDamageEvent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -864,7 +865,26 @@ void UHealthComponent::UpdateToxicityVisual()
     OnCriticalToxicity.Broadcast(Toxicity >= 700.0f);
 }
 
+void UHealthComponent::SetRadiationComponent(URadiationComponent* InRadiation)
+{
+    RadiationComponent = InRadiation;
+}
 
+void UHealthComponent::UseRadioprotector(float ProtectionPercent, float Duration)
+{
+    if (RadiationComponent)
+    {
+        RadiationComponent->ApplyRadioprotector(ProtectionPercent, Duration);
+    }
+}
+
+void UHealthComponent::UseRadioreducer(float ReductionPerSecond, float Duration)
+{
+    if (RadiationComponent)
+    {
+        RadiationComponent->ApplyRadioreducer(ReductionPerSecond, Duration);
+    }
+}
 
 // ============================================================
 // РЕПЛИКАЦИЯ
