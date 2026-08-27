@@ -24,6 +24,6 @@ Write to: yorik3k.dev@outlook.com
 
 # License:
 
-**CC BY-NC 4.0**
+**Check LICENSE**
 
 
