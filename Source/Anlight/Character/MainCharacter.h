@@ -23,6 +23,7 @@ class AInventoryWorldItem;
 class UEffectManager;
 class UNutritionComponent;
 class URadiationComponent;
+class UPollenComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeathSignature);
 
@@ -76,6 +77,9 @@ public:
     // ===== РАДИАЦИЯ =====
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     URadiationComponent* RadiationComponent;
+    // ===== ИСКАЖЕНИЕ =====
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+    class UPollenComponent* PollenComponent;
 
     // ===== ИНВЕНТАРЬ =====
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")

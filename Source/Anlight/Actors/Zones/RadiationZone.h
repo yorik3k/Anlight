@@ -75,7 +75,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Radiation Zone|Events")
 	FOnZoneExited OnZoneExited;
 
+#if WITH_EDITOR
+	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent) override;
+#endif
+
 private:
 
 	TMap<AActor*, class URadiationComponent*> AffectedActors;
+	void UpdateZoneColor();
 };

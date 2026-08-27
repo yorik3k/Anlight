@@ -97,6 +97,43 @@ void ARadiationZone::SetZoneEnabled(bool bEnabled)
     }
 }
 
+void ARadiationZone::UpdateZoneColor()
+{
+    if (!ZoneSphere) return;
+
+    switch (ZoneLevel)
+    {
+    case ERadiationZoneLevel::Level1:
+        ZoneSphere->ShapeColor = FColor(0, 255, 0, 150); // Зеленый
+        break;
+    case ERadiationZoneLevel::Level2:
+        ZoneSphere->ShapeColor = FColor(255, 255, 0, 150); // Желтый
+        break;
+    case ERadiationZoneLevel::Level3:
+        ZoneSphere->ShapeColor = FColor(255, 0, 0, 150); // Красный
+        break;
+    case ERadiationZoneLevel::LevelCustom:
+        ZoneSphere->ShapeColor = FColor(255, 0, 255, 150); // Пурпурный
+        break;
+    }
+    ZoneSphere->MarkRenderStateDirty();
+}
+
+#if WITH_EDITOR
+void ARadiationZone::PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent)
+{
+    Super::PostEditChangeChainProperty(PropertyChangedEvent);
+
+    FName PropertyName = PropertyChangedEvent.GetPropertyName();
+
+    if (PropertyName == GET_MEMBER_NAME_CHECKED(ARadiationZone, ZoneLevel) ||
+        PropertyName == GET_MEMBER_NAME_CHECKED(ARadiationZone, bUseCustomRate))
+    {
+        UpdateZoneColor();
+    }
+}
+#endif
+
 // Sets default values
 ARadiationZone::ARadiationZone()
 {
@@ -107,6 +144,14 @@ ARadiationZone::ARadiationZone()
     RootComponent = ZoneSphere;
 
     ZoneSphere->InitSphereRadius(300.0f);
+    ZoneSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    ZoneSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+    ZoneSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+    ZoneSphere->SetGenerateOverlapEvents(true);
+    ZoneSphere->SetHiddenInGame(true);
+
+    // Вызываем обновление цвета
+    UpdateZoneColor();
 }
 
 void ARadiationZone::BeginPlay()
