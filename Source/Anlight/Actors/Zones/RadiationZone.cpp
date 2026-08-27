@@ -1,27 +1,128 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿#include "Actors/Zones/RadiationZone.h"
 
+// Get rad speed method
+float ARadiationZone::GetRadiationRate() const
+{
+    // if zone d`t enable - rad off
+    if (!bZoneEnabled) return 0.0;
+    // if custom rate - return
+    if (bUseCustomRate) return CustomRadiationRate;
 
-#include "Actors/Zones/RadiationZone.h"
+    switch (ZoneLevel)
+    {
+    case ERadiationZoneLevel::Level1: return 2.0f;
+    case ERadiationZoneLevel::Level2: return 7.0f;
+    case ERadiationZoneLevel::Level3: return 11.0f;
+    default: return 0.0f;
+    }
+}
+
+void ARadiationZone::OnZoneBeginOverlap(UPrimitiveComponent* OverlappedComponent,
+    AActor* OtherActor,
+    UPrimitiveComponent* OtherComp,
+    int32 OtherBodyIndex,
+    bool bFromSweep,
+    const FHitResult& SweepResult)
+{
+    // check valid
+    if (!OtherActor || OtherActor == this) return;
+    // ищем URadiationComponent у вошедшего актора
+    URadiationComponent* RadiationComp = OtherActor->FindComponentByClass<URadiationComponent>();
+
+    if (RadiationComp && !AffectedActors.Contains(OtherActor))
+    {
+        // запоминаем актора
+        AffectedActors.Add(OtherActor, RadiationComp);
+        // добавляем скорость накопления
+        float CurrentRate = RadiationComp->GetRadiationRate();
+        float NewRate = CurrentRate + GetRadiationRate();
+        RadiationComp->SetRadiationRate(NewRate);
+
+        // Вызываем событие для Blueprint'ов
+        OnZoneEntered.Broadcast(ZoneLevel, GetRadiationRate());
+
+        // debug log
+        UE_LOG(LogTemp, Display, TEXT("[RadiationZone] %s entered zone. Rate: %.1f -> %.1f"),
+            *OtherActor->GetName(), CurrentRate, NewRate);
+    }
+
+}
+
+void ARadiationZone::OnZoneEndOverlap(UPrimitiveComponent* OverlappedComponent,
+    AActor* OtherActor,
+    UPrimitiveComponent* OtherComp,
+    int32 OtherBodyIndex)
+{
+    if (!OtherActor || OtherActor == this) return;
+
+    // Проверяем есть ли актор в списке
+    if (URadiationComponent** RadiationCompPtr = AffectedActors.Find(OtherActor))
+    {
+        URadiationComponent* RadiationComp = *RadiationCompPtr;
+        if (RadiationComp)
+        {
+            float CurrentRate = RadiationComp->GetRadiationRate();
+            float NewRate = FMath::Max(0.0f, CurrentRate - GetRadiationRate());
+            RadiationComp->SetRadiationRate(NewRate);
+
+            // debug log
+            UE_LOG(LogTemp, Display, TEXT("[RadiationZone] %s exited zone. Rate: %.1f -> %.1f"),
+                *OtherActor->GetName(), CurrentRate, NewRate);
+        }
+
+        // Удаляем из списка
+        AffectedActors.Remove(OtherActor);
+        OnZoneExited.Broadcast();
+    }
+}
+
+void ARadiationZone::SetZoneEnabled(bool bEnabled)
+{
+    bZoneEnabled = bEnabled;
+    ZoneSphere->SetCollisionEnabled(bEnabled ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+
+    // выключили - отключаем влияние на всех
+    if (!bEnabled)
+    {
+        for (auto& Pair : AffectedActors)
+        {
+            if (Pair.Key && Pair.Value)
+            {
+                float CurrentRate = Pair.Value->GetRadiationRate();
+                Pair.Value->SetRadiationRate(FMath::Max(0.0f, CurrentRate - GetRadiationRate()));
+            }
+
+        }
+        AffectedActors.Empty();
+    }
+}
 
 // Sets default values
 ARadiationZone::ARadiationZone()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bCanEverTick = false;
 
+    // Creating sphere
+    ZoneSphere = CreateDefaultSubobject<USphereComponent>(TEXT("ZoneSphere"));
+    RootComponent = ZoneSphere;
+
+    ZoneSphere->InitSphereRadius(300.0f);
 }
 
-// Called when the game starts or when spawned
 void ARadiationZone::BeginPlay()
 {
-	Super::BeginPlay();
-	
+    Super::BeginPlay();
+
+    // Подписываемся на события пересечения сферы
+    ZoneSphere->OnComponentBeginOverlap.AddDynamic(this, &ARadiationZone::OnZoneBeginOverlap);
+    ZoneSphere->OnComponentEndOverlap.AddDynamic(this, &ARadiationZone::OnZoneEndOverlap);
+
+    if(!bZoneEnabled)
+        ZoneSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 }
 
-// Called every frame
 void ARadiationZone::Tick(float DeltaTime)
 {
-	Super::Tick(DeltaTime);
-
+    Super::Tick(DeltaTime);
 }
-
