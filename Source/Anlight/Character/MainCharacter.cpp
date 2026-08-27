@@ -10,6 +10,7 @@
 #include "Character/Movement/JumpComponent.h"
 #include "Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
+#include "Components/Pollen/PollenComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
@@ -58,6 +59,7 @@ AMainCharacter::AMainCharacter()
     EffectManager = CreateDefaultSubobject<UEffectManager>(TEXT("EffectManager"));
     NutritionComponent = CreateDefaultSubobject<UNutritionComponent>(TEXT("NutritionComponent"));
     RadiationComponent = CreateDefaultSubobject<URadiationComponent>(TEXT("RadiationComponent"));
+    PollenComponent = CreateDefaultSubobject<UPollenComponent>(TEXT("PollenComponent"));
     
     InteractionPromptWidgetClass = UInteractionPromptWidget::StaticClass();
 }
@@ -112,6 +114,10 @@ void AMainCharacter::BeginPlay()
         {
             HealthComponent->SetRadiationComponent(RadiationComponent);
         }
+    }
+    if (PollenComponent)
+    {
+        PollenComponent->SetEffectManager(EffectManager);
     }
 
     InitializeInventoryInterface();

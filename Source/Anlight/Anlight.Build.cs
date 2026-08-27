@@ -54,6 +54,7 @@ public class Anlight : ModuleRules
             "Anlight/World",
             "Anlight/World/Items",
             "Anlight/Actors/Zones",
+            "Anlight/World/Subsystems",
 
             // --- UI ---
             "Anlight/UI",
