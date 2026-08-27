@@ -53,6 +53,7 @@ public class Anlight : ModuleRules
             // --- World ---
             "Anlight/World",
             "Anlight/World/Items",
+            "Anlight/Actors/Zones",
 
             // --- UI ---
             "Anlight/UI",
