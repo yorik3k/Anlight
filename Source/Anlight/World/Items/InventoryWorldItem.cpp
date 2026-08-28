@@ -63,7 +63,11 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 	ItemDefinition = Definition;
 	ItemStack.ItemId = Definition->ItemId;
 	ItemStack.Quantity = FMath::Max(1, Quantity);
-	ItemStack.MaxStackSize = FMath::Max(1, Definition->MaxStackSize);
+	ItemStack.MaxStackSize = Definition->ItemCategory == EInventoryItemCategory::Weapon
+		? 1
+		: FMath::Max(1, Definition->MaxStackSize);
+	ItemStack.Width = FMath::Max(1, Definition->Width);
+	ItemStack.Height = FMath::Max(1, Definition->Height);
 	if (Definition->WorldItemClass)
 	{
 		ItemStack.WorldItemClass = Definition->WorldItemClass;
@@ -73,6 +77,14 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 		ItemStack.WorldItemClass = GetClass();
 	}
 	ItemStack.Definition = Definition;
+
+	// Data Asset может сразу дать модели оружия или предмета нужный вид в мире.
+	// Если WorldMesh не назначен, оставляем модель из Blueprint или тестовый куб.
+	if (Definition->WorldMesh)
+	{
+		ItemMesh->SetStaticMesh(Definition->WorldMesh);
+		ItemMesh->SetRelativeTransform(Definition->WorldMeshTransform);
+	}
 }
 
 int32 AInventoryWorldItem::PickUp(UInventoryComponent* TargetInventory)

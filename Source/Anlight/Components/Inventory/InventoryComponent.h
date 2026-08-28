@@ -11,6 +11,7 @@ class AInventoryWorldItem;
 class UInventoryItemDefinition;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryEquipmentChanged);
 
 // Компонент инвентаря. Хранит предметы в сетке (EFT-стиль).
 UCLASS(ClassGroup = (Inventory), meta = (BlueprintSpawnableComponent))
@@ -28,6 +29,10 @@ public:
 	// Вызывается при любом изменении инвентаря
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnInventoryChanged OnInventoryChanged;
+
+	// Вызывается, когда изменился один из двух оружейных слотов.
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Equipment")
+	FOnInventoryEquipmentChanged OnEquipmentChanged;
 
 	// Добавляет предмет по отдельным параметрам
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
@@ -59,6 +64,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool MoveItem(int32 StackIndex, int32 NewContainerIndex, int32 NewPosX, int32 NewPosY);
 
+	// Перекладывает выбранный стак из рюкзака в оружейный слот.
+	// Функция принимает только предметы с категорией Weapon.
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Equipment")
+	bool EquipWeapon(int32 StackIndex, EWeaponEquipmentSlot Slot);
+
+	// Возвращает оружие из слота в первое свободное место рюкзака.
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Equipment")
+	bool UnequipWeapon(EWeaponEquipmentSlot Slot);
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
+	FInventoryItemStack GetEquippedWeapon(EWeaponEquipmentSlot Slot) const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
+	bool HasEquippedWeapon(EWeaponEquipmentSlot Slot) const;
+
 	// Копия всех стаков для Blueprint
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	TArray<FInventoryItemStack> GetItemStacks() const
@@ -85,7 +105,20 @@ private:
 		TSubclassOf<AInventoryWorldItem> WorldItemClass, UInventoryItemDefinition* ItemDefinition,
 		int32 ItemWidth = 1, int32 ItemHeight = 1);
 
+	// Внутренняя проверка умеет не учитывать перемещаемый стак.
+	bool CanPlaceItemInternal(const FInventoryItemStack& Item, int32 ContainerIndex,
+		int32 PosX, int32 PosY, int32 IgnoreStackIndex) const;
+
+	FInventoryItemStack* GetEquipmentSlot(EWeaponEquipmentSlot Slot);
+	const FInventoryItemStack* GetEquipmentSlot(EWeaponEquipmentSlot Slot) const;
+
 	// Все предметы в инвентаре
 	UPROPERTY(VisibleAnywhere, Category = "Inventory", meta = (AllowPrivateAccess = "true"))
 	TArray<FInventoryItemStack> ItemStacks;
+
+	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
+	FInventoryItemStack SlingWeapon;
+
+	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
+	FInventoryItemStack SecondaryWeapon;
 };

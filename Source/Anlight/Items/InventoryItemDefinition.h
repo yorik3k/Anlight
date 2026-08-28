@@ -7,7 +7,21 @@
 #include "InventoryItemDefinition.generated.h"
 
 class AInventoryWorldItem;
+class USkeletalMesh;
+class UStaticMesh;
 class UTexture2D;
+
+// Общая категория нужна для специальных слотов: оружие нельзя спутать
+// с бинтом, едой или будущей бронёй.
+UENUM(BlueprintType)
+enum class EInventoryItemCategory : uint8
+{
+	Misc,
+	Consumable,
+	Weapon,
+	Armor,
+	Ammo
+};
 
 // Тип использования предмета — определяет, какая логика выполнится.
 UENUM(BlueprintType)
@@ -47,6 +61,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FLinearColor InventoryColor = FLinearColor(0.32f, 0.39f, 0.17f, 1.0f);
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	EInventoryItemCategory ItemCategory = EInventoryItemCategory::Misc;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory", meta = (ClampMin = "1"))
 	int32 MaxStackSize = 1;
 
@@ -60,6 +77,14 @@ public:
 	// Blueprint предмета в мире
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World")
 	TSubclassOf<AInventoryWorldItem> WorldItemClass;
+
+	// Модель предмета, когда он лежит на земле. Если поле пустое,
+	// Blueprint предмета или тестовый куб продолжат работать как раньше.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World")
+	TObjectPtr<UStaticMesh> WorldMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World")
+	FTransform WorldMeshTransform = FTransform::Identity;
 
 	// Тип использования
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
@@ -94,4 +119,34 @@ public:
 	// Сколько жажды утоляет
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Food")
 	float HydrationValue = 0.0f;
+
+	// ===== ОРУЖИЕ =====
+	// Эти поля можно менять в Data Asset без пересборки C++.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon")
+	TObjectPtr<USkeletalMesh> EquippedWeaponMesh;
+
+	// Положение модели относительно камеры персонажа.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon")
+	FTransform EquippedWeaponTransform = FTransform::Identity;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "0.0"))
+	float WeaponDamage = 35.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "1"))
+	int32 MagazineSize = 30;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "1.0"))
+	float RoundsPerMinute = 600.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "0.0"))
+	float ReloadSeconds = 2.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "0.0"))
+	float Recoil = 1.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon", meta = (ClampMin = "0.0"))
+	float Spread = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon")
+	bool bAutomatic = true;
 };

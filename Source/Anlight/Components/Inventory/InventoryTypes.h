@@ -8,6 +8,16 @@
 class AInventoryWorldItem;
 class UInventoryItemDefinition;
 
+// Два оружейных места, которые уже нарисованы в WBP_Inventory.
+// None нужен, когда персонаж убрал оружие из рук.
+UENUM(BlueprintType)
+enum class EWeaponEquipmentSlot : uint8
+{
+	None,
+	Sling,
+	Secondary
+};
+
 // Один занятый слот инвентаря. Например: пять бинтов в одном стаке.
 USTRUCT(BlueprintType)
 struct ANLIGHT_API FInventoryItemStack
@@ -33,7 +43,7 @@ struct ANLIGHT_API FInventoryItemStack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
 	TObjectPtr<UInventoryItemDefinition> Definition;
 
-	//== сетка
+	// ===== СЕТКА =====
 
 	// размер предмета в клетках
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid", meta = (ClampMin = "1"))
@@ -42,15 +52,16 @@ struct ANLIGHT_API FInventoryItemStack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid", meta = (ClampMin = "1"))
 	int32 Height = 1;
 
-	// позиция левого верхнего угла в сетке
-		// -1 = предмет не размещён (например, только что добавлен, но место не найдено)
+	// Позиция левого верхнего угла в сетке.
+	// -1 = предмет не размещён, например уже лежит в оружейном слоте.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid")
 	int32 PositionX = -1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid")
 	int32 PositionY = -1;
 
-	// В каком контейнере лежит (0 = рюкзак, 1 = карманы и т.д.)
+	// В каком контейнере лежит (0 = рюкзак, 1 = карманы и т.д.).
+	// У экипированного предмета здесь стоит -1.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid")
 	int32 ContainerIndex = 0;
 
@@ -61,27 +72,28 @@ struct ANLIGHT_API FInventoryItemStack
 		return !ItemId.IsNone() && Quantity > 0 && MaxStackSize > 0;
 	}
 };
-	USTRUCT(BlueprintType)
-		struct ANLIGHT_API FContainerData
-	{
-		GENERATED_BODY()
 
-		// unical name - pokets, backpack, etc.
-		UPROPERTY(EditAnywhere,BlueprintReadOnly,Category = "Container")
-		FName ContainerId = NAME_None;
+USTRUCT(BlueprintType)
+struct ANLIGHT_API FContainerData
+{
+	GENERATED_BODY()
 
-		// name for UI
-		UPROPERTY(EditAnywhere, BlueprintReadOnly,Category = "Container")
-		FText DisplayName;
+	// Внутреннее имя контейнера: Backpack, Pockets и так далее.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")
+	FName ContainerId = NAME_None;
 
-		// размер сетки в клетках
-		UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
-		int32 Width = 6;
+	// Название, которое увидит игрок.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")
+	FText DisplayName;
 
-		UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
-		int32 Height = 5;
+	// Размер сетки в клетках.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
+	int32 Width = 6;
 
-		// Какие типы предметов можно класть (пусто = всё)
-		UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")
-		TArray<FName> AllowedItemTypes;
-	};
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
+	int32 Height = 5;
+
+	// Какие типы предметов можно класть (пусто = всё).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")
+	TArray<FName> AllowedItemTypes;
+};

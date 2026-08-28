@@ -46,7 +46,9 @@ int32 UInventoryComponent::AddItemDefinition(UInventoryItemDefinition* ItemDefin
 	return AddItemInternal(
 		ItemDefinition->ItemId,
 		Quantity,
-		ItemDefinition->MaxStackSize,
+		ItemDefinition->ItemCategory == EInventoryItemCategory::Weapon
+			? 1
+			: ItemDefinition->MaxStackSize,
 		ItemDefinition->WorldItemClass,
 		ItemDefinition,
 		ItemDefinition->Width,
@@ -186,6 +188,13 @@ int32 UInventoryComponent::GetItemCount(const FName ItemId) const
 bool UInventoryComponent::CanPlaceItem(const FInventoryItemStack& Item,
 	const int32 ContainerIndex, const int32 PosX, const int32 PosY) const
 {
+	return CanPlaceItemInternal(Item, ContainerIndex, PosX, PosY, INDEX_NONE);
+}
+
+bool UInventoryComponent::CanPlaceItemInternal(const FInventoryItemStack& Item,
+	const int32 ContainerIndex, const int32 PosX, const int32 PosY,
+	const int32 IgnoreStackIndex) const
+{
 	// Проверяем, что контейнер существует
 	if (!Containers.IsValidIndex(ContainerIndex))
 	{
@@ -203,8 +212,14 @@ bool UInventoryComponent::CanPlaceItem(const FInventoryItemStack& Item,
 	}
 
 	// Проверяем пересечение с другими предметами
-	for (const FInventoryItemStack& Other : ItemStacks)
+	for (int32 OtherIndex = 0; OtherIndex < ItemStacks.Num(); ++OtherIndex)
 	{
+		if (OtherIndex == IgnoreStackIndex)
+		{
+			continue;
+		}
+
+		const FInventoryItemStack& Other = ItemStacks[OtherIndex];
 		// Пропускаем предметы из других контейнеров или неразмещённые
 		if (Other.ContainerIndex != ContainerIndex ||
 			Other.PositionX < 0 || Other.PositionY < 0)
@@ -269,7 +284,7 @@ bool UInventoryComponent::MoveItem(const int32 StackIndex,
 	FInventoryItemStack& Item = ItemStacks[StackIndex];
 
 	// Проверяем, можно ли разместить в новой позиции
-	if (!CanPlaceItem(Item, NewContainerIndex, NewPosX, NewPosY))
+	if (!CanPlaceItemInternal(Item, NewContainerIndex, NewPosX, NewPosY, StackIndex))
 	{
 		return false;
 	}
@@ -281,6 +296,131 @@ bool UInventoryComponent::MoveItem(const int32 StackIndex,
 
 	OnInventoryChanged.Broadcast();
 	return true;
+}
+
+FInventoryItemStack* UInventoryComponent::GetEquipmentSlot(const EWeaponEquipmentSlot Slot)
+{
+	switch (Slot)
+	{
+	case EWeaponEquipmentSlot::Sling:
+		return &SlingWeapon;
+	case EWeaponEquipmentSlot::Secondary:
+		return &SecondaryWeapon;
+	default:
+		return nullptr;
+	}
+}
+
+const FInventoryItemStack* UInventoryComponent::GetEquipmentSlot(const EWeaponEquipmentSlot Slot) const
+{
+	switch (Slot)
+	{
+	case EWeaponEquipmentSlot::Sling:
+		return &SlingWeapon;
+	case EWeaponEquipmentSlot::Secondary:
+		return &SecondaryWeapon;
+	default:
+		return nullptr;
+	}
+}
+
+bool UInventoryComponent::EquipWeapon(const int32 StackIndex, const EWeaponEquipmentSlot Slot)
+{
+	FInventoryItemStack* EquipmentSlot = GetEquipmentSlot(Slot);
+	if (!EquipmentSlot || !ItemStacks.IsValidIndex(StackIndex))
+	{
+		return false;
+	}
+
+	const FInventoryItemStack SelectedWeapon = ItemStacks[StackIndex];
+	if (!SelectedWeapon.IsValid() || !SelectedWeapon.Definition ||
+		SelectedWeapon.Definition->ItemCategory != EInventoryItemCategory::Weapon)
+	{
+		return false;
+	}
+
+	// Оружие всегда занимает отдельный стак. Так один автомат не сможет
+	// случайно превратиться в несколько автоматов внутри оружейного слота.
+	if (SelectedWeapon.Quantity != 1)
+	{
+		return false;
+	}
+
+	// Сначала освобождаем место выбранного оружия. Если в слоте уже было
+	// другое оружие, именно в освободившийся рюкзак его можно вернуть.
+	ItemStacks.RemoveAt(StackIndex);
+	const FInventoryItemStack PreviousWeapon = *EquipmentSlot;
+	if (PreviousWeapon.IsValid())
+	{
+		int32 ContainerIndex = INDEX_NONE;
+		int32 PosX = INDEX_NONE;
+		int32 PosY = INDEX_NONE;
+		if (!FindFreeSpace(PreviousWeapon, ContainerIndex, PosX, PosY))
+		{
+			// Возвращаем всё как было, если старое оружие не помещается.
+			ItemStacks.Insert(SelectedWeapon, StackIndex);
+			return false;
+		}
+
+		FInventoryItemStack ReturnedWeapon = PreviousWeapon;
+		ReturnedWeapon.ContainerIndex = ContainerIndex;
+		ReturnedWeapon.PositionX = PosX;
+		ReturnedWeapon.PositionY = PosY;
+		ItemStacks.Add(ReturnedWeapon);
+	}
+
+	*EquipmentSlot = SelectedWeapon;
+	EquipmentSlot->ContainerIndex = INDEX_NONE;
+	EquipmentSlot->PositionX = INDEX_NONE;
+	EquipmentSlot->PositionY = INDEX_NONE;
+
+	OnInventoryChanged.Broadcast();
+	OnEquipmentChanged.Broadcast();
+	return true;
+}
+
+bool UInventoryComponent::UnequipWeapon(const EWeaponEquipmentSlot Slot)
+{
+	FInventoryItemStack* EquipmentSlot = GetEquipmentSlot(Slot);
+	if (!EquipmentSlot || !EquipmentSlot->IsValid())
+	{
+		return false;
+	}
+
+	int32 ContainerIndex = INDEX_NONE;
+	int32 PosX = INDEX_NONE;
+	int32 PosY = INDEX_NONE;
+	if (!FindFreeSpace(*EquipmentSlot, ContainerIndex, PosX, PosY))
+	{
+		return false;
+	}
+
+	FInventoryItemStack ReturnedWeapon = *EquipmentSlot;
+	ReturnedWeapon.ContainerIndex = ContainerIndex;
+	ReturnedWeapon.PositionX = PosX;
+	ReturnedWeapon.PositionY = PosY;
+	ItemStacks.Add(ReturnedWeapon);
+	*EquipmentSlot = FInventoryItemStack();
+
+	OnInventoryChanged.Broadcast();
+	OnEquipmentChanged.Broadcast();
+	return true;
+}
+
+FInventoryItemStack UInventoryComponent::GetEquippedWeapon(const EWeaponEquipmentSlot Slot) const
+{
+	if (const FInventoryItemStack* EquipmentSlot = GetEquipmentSlot(Slot))
+	{
+		return *EquipmentSlot;
+	}
+
+	return FInventoryItemStack();
+}
+
+bool UInventoryComponent::HasEquippedWeapon(const EWeaponEquipmentSlot Slot) const
+{
+	const FInventoryItemStack* EquipmentSlot = GetEquipmentSlot(Slot);
+	return EquipmentSlot && EquipmentSlot->IsValid();
 }
 
 bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, const float ForwardDistance)

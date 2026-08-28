@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/Equipment/WeaponEquipmentComponent.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -28,6 +29,9 @@ AInventoryTestCharacter::AInventoryTestCharacter()
 	FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 	bUseControllerRotationYaw = true;
+
+	WeaponEquipment = CreateDefaultSubobject<UWeaponEquipmentComponent>(TEXT("WeaponEquipment"));
+	WeaponEquipment->SetupAttachment(FirstPersonCamera);
 
 	InventoryWidgetClass = UInventoryWidget::StaticClass();
 	InteractionPromptWidgetClass = UInteractionPromptWidget::StaticClass();
@@ -54,6 +58,19 @@ void AInventoryTestCharacter::BeginPlay()
 	{
 		SpawnTestPickup(SecondaryTestItemDefinition, 1, 60.0f);
 	}
+	if (TestWeaponDefinition)
+	{
+		// АК кладём сразу в рюкзак, чтобы тест оружейных слотов начинался без поиска пикапа.
+		if (Inventory->AddItemDefinition(TestWeaponDefinition, 1) != 1)
+		{
+			UE_LOG(LogAnlight, Warning, TEXT("Test AK was not added: inventory has no free area"));
+		}
+	}
+
+	if (WeaponEquipment)
+	{
+		WeaponEquipment->InitializeInventory(Inventory);
+	}
 
 	if (APlayerController* PlayerController = Cast<APlayerController>(GetController()))
 	{
@@ -74,8 +91,13 @@ void AInventoryTestCharacter::BeginPlay()
 		}
 	}
 
+	int32 BandageStackCount = 0;
+	for (const FInventoryItemStack& Stack : Inventory->GetItems())
+	{
+		BandageStackCount += Stack.ItemId == TestItemId ? 1 : 0;
+	}
 	UE_LOG(LogAnlight, Display, TEXT("Inventory test ready: %d Bandage in %d stacks"),
-		Inventory->GetItemCount(TestItemId), Inventory->GetItems().Num());
+		Inventory->GetItemCount(TestItemId), BandageStackCount);
 }
 
 void AInventoryTestCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -87,6 +109,24 @@ void AInventoryTestCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 	PlayerInputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AInventoryTestCharacter::DropTestItem);
 	PlayerInputComponent->BindKey(EKeys::I, IE_Pressed, this, &AInventoryTestCharacter::ToggleInventoryUI);
 	PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AInventoryTestCharacter::PickUpFocusedItem);
+	PlayerInputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AInventoryTestCharacter::ToggleSlingWeapon);
+	PlayerInputComponent->BindKey(EKeys::Six, IE_Pressed, this, &AInventoryTestCharacter::ToggleSecondaryWeapon);
+}
+
+void AInventoryTestCharacter::ToggleSlingWeapon()
+{
+	if (!bInventoryUIVisible && WeaponEquipment)
+	{
+		WeaponEquipment->ToggleWeaponSlot(EWeaponEquipmentSlot::Sling);
+	}
+}
+
+void AInventoryTestCharacter::ToggleSecondaryWeapon()
+{
+	if (!bInventoryUIVisible && WeaponEquipment)
+	{
+		WeaponEquipment->ToggleWeaponSlot(EWeaponEquipmentSlot::Secondary);
+	}
 }
 
 void AInventoryTestCharacter::Tick(const float DeltaSeconds)
