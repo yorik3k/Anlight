@@ -24,6 +24,7 @@ class UEffectManager;
 class UNutritionComponent;
 class URadiationComponent;
 class UPollenComponent;
+class UWeaponEquipmentComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeathSignature);
 
@@ -85,6 +86,10 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
     UInventoryComponent* InventoryComponent;
 
+    // Показывает выбранное в инвентаре оружие перед камерой.
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory|Weapon")
+    UWeaponEquipmentComponent* WeaponEquipmentComponent;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Interface")
     TSubclassOf<UInventoryWidget> InventoryWidgetClass;
 
@@ -105,6 +110,13 @@ public:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Test")
     TObjectPtr<UInventoryItemDefinition> InventoryTestItemDefinition;
+
+    // Временный тестовый АК сразу добавляется в рюкзак, когда включён флаг.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Test")
+    bool bSpawnWeaponTestItem = false;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Test")
+    TObjectPtr<UInventoryItemDefinition> WeaponTestItemDefinition;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
     TSubclassOf<UUserWidget> HealthWidgetClass;
@@ -191,6 +203,9 @@ private:
     void UpdateInventoryFocus();
     void ClearInventoryFocus();
     void SpawnInventoryTestItem();
+    void AddWeaponTestItemToInventory();
+    void ToggleSlingWeapon();
+    void ToggleSecondaryWeapon();
 
     UFUNCTION()
     void HandleInventoryWidgetClosed();

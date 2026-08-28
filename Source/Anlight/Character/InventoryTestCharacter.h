@@ -12,6 +12,7 @@ class UInventoryWidget;
 class UInteractionPromptWidget;
 class UInventoryItemDefinition;
 class AInventoryWorldItem;
+class UWeaponEquipmentComponent;
 
 // Отдельный персонаж для проверки инвентаря.
 // Он не используется на основной карте и не влияет на MainCharacter.
@@ -28,6 +29,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 	TObjectPtr<UInventoryComponent> Inventory;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory|Weapon")
+	TObjectPtr<UWeaponEquipmentComponent> WeaponEquipment;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -56,6 +60,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Blueprint")
 	TObjectPtr<UInventoryItemDefinition> SecondaryTestItemDefinition;
 
+	// Оружие для проверки слотов и клавиш 5/6 на тестовой карте.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Blueprint")
+	TObjectPtr<UInventoryItemDefinition> TestWeaponDefinition;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory|Blueprint")
 	TSubclassOf<AInventoryWorldItem> TestWorldItemClass;
 
@@ -81,6 +89,8 @@ private:
 	void UpdateInteractionFocus();
 	void ClearInteractionFocus();
 	void SpawnTestPickup(UInventoryItemDefinition* Definition, int32 Quantity, float RightOffset);
+	void ToggleSlingWeapon();
+	void ToggleSecondaryWeapon();
 
 	UFUNCTION()
 	void HandleInventoryWidgetClosed();

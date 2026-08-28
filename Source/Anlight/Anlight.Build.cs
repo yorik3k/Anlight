@@ -44,8 +44,8 @@ public class Anlight : ModuleRules
             "Anlight/Components/Stamina",
             "Anlight/Components/EffectManager",
             "Anlight/Components/Inventory",
-            "Anlight/Components/Jump",
-            "Anlight/Component/Nutrition",
+            "Anlight/Components/Equipment",
+            "Anlight/Components/Nutrition",
 
             // --- Items ---
             "Anlight/Items",

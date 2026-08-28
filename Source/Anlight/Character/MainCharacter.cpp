@@ -4,6 +4,7 @@
 #include "Anlight.h"
 #include "Components/Health/HealthComponent.h"
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/Equipment/WeaponEquipmentComponent.h"
 #include "Components/Stamina/StaminaComponent.h"
 #include "Components/EffectManager/EffectManager.h"
 #include "Character/Movement/SprintComponent.h"
@@ -56,6 +57,8 @@ AMainCharacter::AMainCharacter()
     SprintComponent = CreateDefaultSubobject<USprintComponent>(TEXT("SprintComponent"));
     JumpComponent = CreateDefaultSubobject<UJumpComponent>(TEXT("JumpComponent"));
     InventoryComponent = CreateDefaultSubobject<UInventoryComponent>(TEXT("InventoryComponent"));
+	WeaponEquipmentComponent = CreateDefaultSubobject<UWeaponEquipmentComponent>(TEXT("WeaponEquipmentComponent"));
+	WeaponEquipmentComponent->SetupAttachment(FP_Camera);
     EffectManager = CreateDefaultSubobject<UEffectManager>(TEXT("EffectManager"));
     NutritionComponent = CreateDefaultSubobject<UNutritionComponent>(TEXT("NutritionComponent"));
     RadiationComponent = CreateDefaultSubobject<URadiationComponent>(TEXT("RadiationComponent"));
@@ -121,6 +124,10 @@ void AMainCharacter::BeginPlay()
     }
 
     InitializeInventoryInterface();
+	if (WeaponEquipmentComponent)
+	{
+		WeaponEquipmentComponent->InitializeInventory(InventoryComponent);
+	}
     if (HealthWidgetClass)
     {
         APlayerController* PC = Cast<APlayerController>(Controller);
@@ -134,6 +141,7 @@ void AMainCharacter::BeginPlay()
         }
     }
     SpawnInventoryTestItem();
+	AddWeaponTestItemToInventory();
 }
 
 // ===== TICK =====
@@ -306,6 +314,11 @@ void AMainCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
     {
         PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &AMainCharacter::PickUpFocusedItem);
     }
+
+	// 1-4 уже используются в Blueprint для проверки радиации и состояний.
+	// Поэтому оружие получает свободные клавиши 5 и 6.
+	PlayerInputComponent->BindKey(EKeys::Five, IE_Pressed, this, &AMainCharacter::ToggleSlingWeapon);
+	PlayerInputComponent->BindKey(EKeys::Six, IE_Pressed, this, &AMainCharacter::ToggleSecondaryWeapon);
 }
 
 // ===== INVENTORY =====
@@ -607,4 +620,43 @@ void AMainCharacter::Die()
 
     OnDeath.Broadcast();
     UE_LOG(LogTemp, Warning, TEXT("Player died!"));
+}
+
+void AMainCharacter::AddWeaponTestItemToInventory()
+{
+	if (!bSpawnWeaponTestItem || !WeaponTestItemDefinition || !InventoryComponent)
+	{
+		return;
+	}
+
+	// Для теста оружия надёжнее сразу положить АК в рюкзак: его не нужно искать
+	// рядом со стартом и пытаться поймать маленькой точкой взаимодействия.
+	const int32 Added = InventoryComponent->AddItemDefinition(WeaponTestItemDefinition, 1);
+	if (Added == 1)
+	{
+		UE_LOG(LogAnlight, Display, TEXT("Added weapon test item to inventory: %s"),
+			*WeaponTestItemDefinition->ItemId.ToString());
+	}
+	else
+	{
+		UE_LOG(LogAnlight, Warning,
+			TEXT("Could not add weapon test item %s: inventory has no free area"),
+			*WeaponTestItemDefinition->ItemId.ToString());
+	}
+}
+
+void AMainCharacter::ToggleSlingWeapon()
+{
+	if (!bIsDead && !bInventoryVisible && WeaponEquipmentComponent)
+	{
+		WeaponEquipmentComponent->ToggleWeaponSlot(EWeaponEquipmentSlot::Sling);
+	}
+}
+
+void AMainCharacter::ToggleSecondaryWeapon()
+{
+	if (!bIsDead && !bInventoryVisible && WeaponEquipmentComponent)
+	{
+		WeaponEquipmentComponent->ToggleWeaponSlot(EWeaponEquipmentSlot::Secondary);
+	}
 }
