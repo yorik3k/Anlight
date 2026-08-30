@@ -51,6 +51,11 @@ public:
 	// Сколько всего предметов данного типа
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetItemCount(FName ItemId) const;
+	// Общий вес всех предметов в граммах
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetTotalWeightGrams() const;
+
+
 
 	// Проверка: можно ли разместить предмет в указанной позиции
 	UFUNCTION(BlueprintPure, Category = "Inventory")

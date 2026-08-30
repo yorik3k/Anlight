@@ -23,8 +23,10 @@ class AInventoryWorldItem;
 class UEffectManager;
 class UNutritionComponent;
 class URadiationComponent;
+
 class UPollenComponent;
 class UWeaponEquipmentComponent;
+
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeathSignature);
 
@@ -81,6 +83,9 @@ public:
     // ===== ИСКАЖЕНИЕ =====
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
     class UPollenComponent* PollenComponent;
+    // ===== ФРАКЦИИ =====
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Componentns")
+    class UFractionComponent* FractionComponent;
 
     // ===== ИНВЕНТАРЬ =====
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
