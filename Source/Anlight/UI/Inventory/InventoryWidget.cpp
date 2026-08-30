@@ -11,6 +11,8 @@
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
+#include "Components/Health/HealthComponent.h"
+#include "Components/Fractions/FractionComponent.h"
 #include "Character/MainCharacter.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -22,6 +24,34 @@
 #include "GameFramework/PlayerController.h"
 #include "Items/InventoryItemDefinition.h"
 #include "UI/Inventory/InventorySlotButton.h"
+
+void UInventoryWidget::UpdateFractionUI(EFraction NewFraction, FFractionInfo FractionInfo)
+{
+	if (CharacterName && FractionComponent)
+	{
+		CharacterName->SetText(FractionComponent->GetCharacterName());
+	}
+
+	if (Fraction)
+	{
+		Fraction->SetText(FractionInfo.DisplayName);
+	}
+
+	if (CharacterIdentityIcon && FractionInfo.Icon)
+	{
+		CharacterIdentityIcon->SetBrushFromTexture(FractionInfo.Icon, true);
+	}
+}
+
+void UInventoryWidget::UpdateTotalHealth(float CurrentHealth, float MaxHealth)
+{
+	if (totalHealth)
+	{
+		totalHealth->SetText(FText::FromString(
+			FString::Printf(TEXT("%.0f / %.0f"), CurrentHealth, MaxHealth)));
+	}
+}
+
 
 namespace InventoryUI
 {
@@ -52,7 +82,107 @@ namespace InventoryUI
 
 		return FText::FromString(TEXT("Предмет находится в рюкзаке."));
 	}
+	FString FormatWeight(int32 Grams)
+	{
+		if (Grams >= 1000)
+		{
+			return FString::Printf(TEXT("%.2f КГ"), Grams / 1000.0f);
+		}
+		return FString::Printf(TEXT("%d Г"), Grams);
+	}
+	// Получить тип предмета
+	FString GetUsageTypeName(EItemUsageType UsageType)
+	{
+		switch (UsageType)
+		{
+			case EItemUsageType::PrimitiveMedkit: return TEXT("Лечение части тела");
+			case EItemUsageType::TourniquetType: return TEXT("Остановка кровотечения");
+			case EItemUsageType::PainkillerItem: return TEXT("Обезболивающее");
+			case EItemUsageType::Antidote: return TEXT("Вывод токсинов");
+			case EItemUsageType::Food: return TEXT("Восстановление сытости");
+			case EItemUsageType::Water: return TEXT("Утоление жажды");
+			case EItemUsageType::Radioprotector: return TEXT("Защита от радиации");
+			case EItemUsageType::Radioreducer: return TEXT("Вывод радиации");
+			default: return TEXT("");
+		}
+	}
+	FString GetItemProperties(const FInventoryItemStack& Stack)
+	{
+		if (!Stack.Definition)
+		{
+			return TEXT("");
+		}
+		FString Properties;
+		const UInventoryItemDefinition* Def = Stack.Definition;
+
+		// Медицина
+		if (Def->MedicineProps.MedicinePower > 0.0f && Def->UsageType == EItemUsageType::PrimitiveMedkit)
+		{
+			Properties += FString::Printf(TEXT("Лечение: %.0f\n"), Def->MedicineProps.MedicinePower);
+		}
+		if (Def->MedicineProps.Duration > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Время действия: %.0f сек\n"), Def->MedicineProps.Duration);
+		}
+		if (Def->MedicineProps.ToxicityAmount > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Токсичность: +%.0f\n"), Def->MedicineProps.ToxicityAmount);
+		}
+		else if (Def->MedicineProps.ToxicityAmount < 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Токсичность: %.0f\n"), Def->MedicineProps.ToxicityAmount);
+		}
+		if (Def->MedicineProps.ToxinReductionRate > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Вывод токсинов: %.0f/сек\n"), Def->MedicineProps.ToxinReductionRate);
+		}
+
+		// Радиация
+		if (Def->RadiationProps.ProtectionPercent > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Защита от радиации: %.0f%%\n"), Def->RadiationProps.ProtectionPercent * 100.0f);
+		}
+		if (Def->RadiationProps.ReductionPerSecond > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Вывод радиации: %.0f/сек\n"), Def->RadiationProps.ReductionPerSecond);
+		}
+		if (Def->RadiationProps.Duration > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Время действия: %.0f сек\n"), Def->RadiationProps.Duration);
+		}
+
+		// Еда
+		if (Def->FoodProps.NutritionValue > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Сытость: +%.0f\n"), Def->FoodProps.NutritionValue);
+		}
+		else if (Def->FoodProps.NutritionValue < 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Сытость: %.0f\n"), Def->FoodProps.NutritionValue);
+		}
+		if (Def->FoodProps.HydrationValue > 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Гидратация: +%.0f\n"), Def->FoodProps.HydrationValue);
+		}
+		else if (Def->FoodProps.HydrationValue < 0.0f)
+		{
+			Properties += FString::Printf(TEXT("Гидратация: %.0f\n"), Def->FoodProps.HydrationValue);
+		}
+
+		// Оружие
+		if (Def->ItemCategory == EInventoryItemCategory::Weapon)
+		{
+			Properties += FString::Printf(TEXT("Урон: %.0f\n"), Def->WeaponProps.WeaponDamage);
+			Properties += FString::Printf(TEXT("Магазин: %d\n"), Def->WeaponProps.MagazineSize);
+			Properties += FString::Printf(TEXT("Скорострельность: %.0f выстр/мин\n"), Def->WeaponProps.RoundsPerMinute);
+			Properties += FString::Printf(TEXT("Перезарядка: %.1f сек\n"), Def->WeaponProps.ReloadSeconds);
+			
+		}
+
+		return Properties;
+	}
 }
+
 
 UInventoryWidget::UInventoryWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -75,18 +205,7 @@ void UInventoryWidget::NativeOnInitialized()
 	AddWeaponSlotLabel(WeapSecondButt, FText::FromString(TEXT("СЛОТ 2  •  КЛАВИША 6")));
 
 	// Биндим кнопки из WBP
-	if (Use)
-	{
-		Use->OnClicked.AddDynamic(this, &UInventoryWidget::HandleUseClicked);
-	}
-	if (Drop_one)
-	{
-		Drop_one->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropClicked);
-	}
-	if (Drop_all)
-	{
-		Drop_all->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropAllClicked);
-	}
+	
 	if (close)
 	{
 		close->OnClicked.AddDynamic(this, &UInventoryWidget::HandleCloseClicked);
@@ -100,6 +219,21 @@ void UInventoryWidget::NativeOnInitialized()
 	{
 		WeapSecondButt->OnClicked.AddDynamic(this, &UInventoryWidget::HandleWeapSecondClicked);
 
+	}
+	if (ContextUse)
+	{
+		ContextUse->OnClicked.AddDynamic(this, &UInventoryWidget::HandleUseClicked);
+		ContextUse->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
+	}
+	if (ContextDropOne)
+	{
+		ContextDropOne->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropClicked);
+		ContextDropOne->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
+	}
+	if (ContextDropAll)
+	{
+		ContextDropAll->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropAllClicked);
+		ContextDropAll->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
 	}
 
 	RefreshInventory();
@@ -120,6 +254,14 @@ void UInventoryWidget::NativeDestruct()
 	{
 		NutritionComponent->OnHungerChanged.RemoveDynamic(this, &UInventoryWidget::UpdateHungerText);
 		NutritionComponent->OnThirstChanged.RemoveDynamic(this, &UInventoryWidget::UpdateThirstText);
+	}
+	if (FractionComponent)
+	{
+		FractionComponent->OnFractionChanged.RemoveDynamic(this, &UInventoryWidget::UpdateFractionUI);
+	}
+	if (HealthComponent)
+	{
+		HealthComponent->OnHealthChanged.RemoveDynamic(this, &UInventoryWidget::UpdateTotalHealth);
 	}
 
 	Super::NativeDestruct();
@@ -165,6 +307,18 @@ void UInventoryWidget::InitializeInventory(UInventoryComponent* InInventory)
 			UpdateRadiationText(
 				RadiationComponent->GetCurrentRadiation(),
 				RadiationComponent->GetMaxRadiation());
+		}
+		FractionComponent = MainChar->FractionComponent;
+		if (FractionComponent)
+		{
+			FractionComponent->OnFractionChanged.AddUniqueDynamic(this, &UInventoryWidget::UpdateFractionUI);
+			UpdateFractionUI(FractionComponent->CurrentFraction, FractionComponent->CurrentFractionInfo);
+		}
+		HealthComponent = MainChar->HealthComponent;
+		if (HealthComponent)
+		{
+			HealthComponent->OnHealthChanged.AddUniqueDynamic(this, &UInventoryWidget::UpdateTotalHealth);
+			UpdateTotalHealth(HealthComponent->GetTotalHealth(), HealthComponent->GetTotalMaxHealth());
 		}
 	}
 
@@ -268,6 +422,7 @@ void UInventoryWidget::RefreshInventory()
 			ItemButton->SetInventoryIndex(Index);
 			ItemButton->OnSlotSelected.AddDynamic(this, &UInventoryWidget::HandleSlotSelected);
 			ItemButton->SetBackgroundColor(Index == SelectedStackIndex ? SelectedCellColor : ItemCellColor);
+			ItemButton->OnSlotRightClicked.AddDynamic(this, &UInventoryWidget::HandleSlotRightClicked);
 
 			if (UCanvasPanelSlot* ItemSlot = SlotGrid->AddChildToCanvas(ItemButton))
 			{
@@ -333,6 +488,7 @@ void UInventoryWidget::RefreshInventory()
 				}
 			}
 		}
+
 	}
 
 	// Обновляем Capacity
@@ -356,6 +512,14 @@ void UInventoryWidget::RefreshInventory()
 	}
 	Capacity->SetText(FText::FromString(FString::Printf(
 		TEXT("%d / %d ячеек  •  %d предметов"), UsedCells, TotalCells, TotalItems)));
+	
+	if (portableWeight && Inventory)
+	{
+		int32 TotalWeightGrams = Inventory->GetTotalWeightGrams();
+		portableWeight->SetText(FText::FromString(
+			FString::Printf(TEXT("%s / 30 кг"),
+				*InventoryUI::FormatWeight(TotalWeightGrams))));
+	}
 
 	// Обновляем выбор
 	if (Inventory && !Inventory->GetItems().IsEmpty())
@@ -378,7 +542,7 @@ void UInventoryWidget::RefreshInventory()
 
 void UInventoryWidget::UpdateSelectionPanel()
 {
-	if (!Name || !ammount || !description || !Drop_one || !Drop_all)
+	if (!Name || !ammount || !description)
 	{
 		return;
 	}
@@ -392,13 +556,47 @@ void UInventoryWidget::UpdateSelectionPanel()
 	Name->SetText(SelectedStack ? InventoryUI::GetItemName(*SelectedStack)
 		: FText::FromString(TEXT("НЕТ ПРЕДМЕТА")));
 
-	ammount->SetText(SelectedStack
-		? FText::FromString(FString::Printf(TEXT("СТАК: %d / %d   •   ВСЕГО: %d"),
-			SelectedStack->Quantity, SelectedStack->MaxStackSize, Count))
-		: FText::FromString(TEXT("КОЛИЧЕСТВО: 0")));
+	if (SelectedStack)
+	{
+		// Описание + применение
+		FString DescriptionText = InventoryUI::GetItemDescription(*SelectedStack).ToString();
+		FString UsageText = InventoryUI::GetUsageTypeName(SelectedStack->Definition->UsageType);
+		if (!UsageText.IsEmpty())
+		{
+			DescriptionText += TEXT("\nПрименение: ") + UsageText;
+		}
+		description->SetText(FText::FromString(DescriptionText));
 
-	description->SetText(SelectedStack ? InventoryUI::GetItemDescription(*SelectedStack)
-		: FText::FromString(TEXT("Выберите предмет в рюкзаке.")));
+		// Характеристики отдельно
+		
+		// Характеристики
+		if (characterisics)
+		{
+			FString PropertiesText = InventoryUI::GetItemProperties(*SelectedStack);
+			characterisics->SetText(FText::FromString(PropertiesText));
+		}
+	}
+	else
+	{
+		description->SetText(FText::FromString(TEXT("Выберите предмет в рюкзаке.")));
+	}
+	if (SelectedStack)
+	{
+		int32 StackWeight = SelectedStack->Definition
+			? SelectedStack->Definition->WeightGrams * SelectedStack->Quantity
+			: 500 * SelectedStack->Quantity;
+
+		ammount->SetText(FText::FromString(FString::Printf(
+			TEXT("ВЕС: %s   •   СТАК: %d / %d"),
+			*InventoryUI::FormatWeight(StackWeight),
+			SelectedStack->Quantity, SelectedStack->MaxStackSize)));
+	}
+	else
+	{
+		ammount->SetText(FText::FromString(TEXT("ВЕС: 0 Г   •   СТАК: 0")));
+	}
+
+	
 
 	if (icon)
 	{
@@ -414,14 +612,12 @@ void UInventoryWidget::UpdateSelectionPanel()
 		}
 	}
 
-	Drop_one->SetIsEnabled(bHasSelection);
-	Drop_all->SetIsEnabled(bHasSelection);
-	if (Use)
+	
+	
+	if (description)
 	{
-		const bool bCanUse = SelectedStack && SelectedStack->Definition &&
-			SelectedStack->Definition->ItemCategory != EInventoryItemCategory::Weapon &&
-			SelectedStack->Definition->UsageType != EItemUsageType::None;
-		Use->SetIsEnabled(bCanUse);
+		// Включаем перенос текста
+		description->SetAutoWrapText(true);
 	}
 }
 
@@ -636,4 +832,54 @@ void UInventoryWidget::HandleWeaponSlotClicked(const EWeaponEquipmentSlot Equipm
 		// Если оружие не выбрано, нажатие по занятому слоту возвращает его в рюкзак.
 		Inventory->UnequipWeapon(EquipmentSlot);
 	}
+}
+void UInventoryWidget::HandleSlotRightClicked(int32 SlotIndex, FVector2D MousePosition)
+{
+	SelectedStackIndex = SlotIndex;
+	UpdateSelectionPanel();
+
+	if (ContextMenu)
+	{
+		ContextMenu->SetVisibility(ESlateVisibility::Visible);
+
+		if (UCanvasPanelSlot* MenuSlot = Cast<UCanvasPanelSlot>(ContextMenu->Slot))
+		{
+			MenuSlot->SetPosition(MousePosition);
+		}
+	}
+}
+
+void UInventoryWidget::HideContextMenu()
+{
+	if (ContextMenu)
+	{
+		ContextMenu->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+FReply UInventoryWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		FVector2D MousePos = InMouseEvent.GetScreenSpacePosition();
+
+		if (SelectedStackIndex != INDEX_NONE && ContextMenu)
+		{
+			ContextMenu->SetVisibility(ESlateVisibility::Visible);
+			if (UCanvasPanelSlot* MenuSlot = Cast<UCanvasPanelSlot>(ContextMenu->Slot))
+			{
+				MenuSlot->SetPosition(MousePos);
+			}
+			return FReply::Handled();
+		}
+		else if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+		{
+			// Скрываем меню по ЛКМ
+			HideContextMenu();
+		}
+		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+		
+	}
+
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }

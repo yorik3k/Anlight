@@ -12,6 +12,7 @@
 #include "Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
 #include "Components/Pollen/PollenComponent.h"
+#include "Components/Fractions/FractionComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/InputComponent.h"
 #include "EnhancedInputComponent.h"
@@ -63,6 +64,7 @@ AMainCharacter::AMainCharacter()
     NutritionComponent = CreateDefaultSubobject<UNutritionComponent>(TEXT("NutritionComponent"));
     RadiationComponent = CreateDefaultSubobject<URadiationComponent>(TEXT("RadiationComponent"));
     PollenComponent = CreateDefaultSubobject<UPollenComponent>(TEXT("PollenComponent"));
+    FractionComponent = CreateDefaultSubobject<UFractionComponent>(TEXT("FractionComponent"));
     
     InteractionPromptWidgetClass = UInteractionPromptWidget::StaticClass();
 }
@@ -461,31 +463,33 @@ void AMainCharacter::UseItem(FName ItemId)
         switch (Stack.Definition->UsageType)
         {
         case EItemUsageType::PrimitiveMedkit:
-            HealthComponent->UseMedkitEDC(Stack.Definition->MedicinePower);
+            HealthComponent->UseMedkitEDC(Stack.Definition->MedicineProps.MedicinePower);
             InventoryComponent->RemoveItem(ItemId, 1);
             break;
 
         case EItemUsageType::TourniquetType:
-            HealthComponent->UseTourniquet(Stack.Definition->MedicinePower);
+            HealthComponent->UseTourniquet(Stack.Definition->MedicineProps.MedicinePower);
             InventoryComponent->RemoveItem(ItemId, 1);
             break;
 
         case EItemUsageType::PainkillerItem:
             HealthComponent->UsePainkiller(
-                Stack.Definition->Duration,
-                Stack.Definition->ToxicityAmount);
+                Stack.Definition->MedicineProps.Duration,
+                Stack.Definition->MedicineProps.ToxicityAmount);
             InventoryComponent->RemoveItem(ItemId, 1);
             break;
 
         case EItemUsageType::Antidote:
-            HealthComponent->UseAntidote(Stack.Definition->MedicinePower, Stack.Definition->Duration);
+            HealthComponent->UseAntidote(
+                Stack.Definition->MedicineProps.ToxinReductionRate,  // Скорость вывода
+                Stack.Definition->MedicineProps.Duration);            // Длительность
             InventoryComponent->RemoveItem(ItemId, 1);
             break;
 
         case EItemUsageType::Food:
             if (NutritionComponent)
             {
-                NutritionComponent->Eat(Stack.Definition->NutritionValue);
+                NutritionComponent->Eat(Stack.Definition->FoodProps.NutritionValue);
                 InventoryComponent->RemoveItem(ItemId, 1);
             }
             break;
@@ -493,16 +497,17 @@ void AMainCharacter::UseItem(FName ItemId)
         case EItemUsageType::Water:
             if (NutritionComponent)
             {
-                NutritionComponent->Drink(Stack.Definition->HydrationValue);
+                NutritionComponent->Drink(Stack.Definition->FoodProps.HydrationValue);
                 InventoryComponent->RemoveItem(ItemId, 1);
             }
             break;
+
         case EItemUsageType::Radioprotector:
             if (HealthComponent)
             {
                 HealthComponent->UseRadioprotector(
-                    Stack.Definition->ProtectionPercent,
-                    Stack.Definition->Duration);
+                    Stack.Definition->RadiationProps.ProtectionPercent,
+                    Stack.Definition->RadiationProps.Duration);  
                 InventoryComponent->RemoveItem(ItemId, 1);
             }
             break;
@@ -511,8 +516,8 @@ void AMainCharacter::UseItem(FName ItemId)
             if (HealthComponent)
             {
                 HealthComponent->UseRadioreducer(
-                    Stack.Definition->ReductionPerSecond,
-                    Stack.Definition->Duration);
+                    Stack.Definition->RadiationProps.ReductionPerSecond,
+                    Stack.Definition->RadiationProps.Duration);  
                 InventoryComponent->RemoveItem(ItemId, 1);
             }
             break;

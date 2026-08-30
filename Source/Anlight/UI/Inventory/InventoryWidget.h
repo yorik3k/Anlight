@@ -1,9 +1,11 @@
 // окно инвентаря
 
 #pragma once
-
+#include "Components/Fractions/FractionTypes.h"
+#include "Components/Fractions/FractionComponent.h"
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/RichTextBlock.h"
 #include "InventoryWidget.generated.h"
 
 // Forvard-declaration
@@ -16,6 +18,8 @@ class UCanvasPanel;
 class UNutritionComponent;
 class URadiationComponent;
 enum class EWeaponEquipmentSlot : uint8;
+
+
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryWidgetClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemUsed, FName, ItemId);
@@ -73,16 +77,10 @@ public:
 	TObjectPtr<UTextBlock> description;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> characterisics;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UImage> icon;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
-	TObjectPtr<UButton> Use;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
-	TObjectPtr<UButton> Drop_one;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
-	TObjectPtr<UButton> Drop_all;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UButton> close;
@@ -111,9 +109,37 @@ public:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> RadCapacityZivert;
 
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> CharacterName;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> Fraction;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UImage> CharacterIdentityIcon;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> portableWeight;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UTextBlock> totalHealth;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UCanvasPanel> ContextMenu;
+	// Контекстное меню
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> ContextUse;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> ContextDropOne;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> ContextDropAll;
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeDestruct() override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 private:
 	// Полностью обновляет слоты после любого изменения содержимого рюкзака.
@@ -173,4 +199,23 @@ private:
 	TObjectPtr<URadiationComponent> RadiationComponent;
 	UFUNCTION()
 	void UpdateRadiationText(float CurrentRadiation, float MaxRadiation);
+
+	UPROPERTY()
+	TObjectPtr<UFractionComponent> FractionComponent;
+
+	UFUNCTION()
+	void UpdateFractionUI(EFraction NewFraction, FFractionInfo FractionInfo);
+
+	UPROPERTY()
+	TObjectPtr<class UHealthComponent> HealthComponent;
+
+	UFUNCTION()
+	void UpdateTotalHealth(float CurrentHealth, float MaxHealth);
+
+	// Контекстное меню
+	UFUNCTION()
+	void HandleSlotRightClicked(int32 SlotIndex, FVector2D MousePosition);
+
+	UFUNCTION()
+	void HideContextMenu();
 };

@@ -18,3 +18,5 @@ void UInventorySlotButton::HandleClicked()
 	// Главный виджет узнает, какую именно ячейку выбрал игрок.
 	OnSlotSelected.Broadcast(SlotIndex);
 }
+
+

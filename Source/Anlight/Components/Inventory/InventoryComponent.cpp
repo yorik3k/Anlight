@@ -481,3 +481,13 @@ bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, con
 	// Удаляем предмет из рюкзака только после успешного создания объекта.
 	return RemoveItem(ItemId, Quantity) == Quantity;
 }
+int32 UInventoryComponent::GetTotalWeightGrams() const
+{
+	int32 TotalWeight = 0;
+	for (const FInventoryItemStack& Stack : ItemStacks)
+	{
+		int32 ItemWeight = Stack.Definition ? Stack.Definition->WeightGrams : 500;
+		TotalWeight += ItemWeight * Stack.Quantity;
+	}
+	return TotalWeight;
+}

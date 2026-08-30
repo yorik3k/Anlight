@@ -102,13 +102,10 @@ void UWeaponEquipmentComponent::RefreshWeaponMesh()
 	}
 
 	const FInventoryItemStack Weapon = Inventory->GetEquippedWeapon(ActiveSlot);
-	if (!Weapon.IsValid() || !Weapon.Definition || !Weapon.Definition->EquippedWeaponMesh)
-	{
-		SetHiddenInGame(true);
-		return;
-	}
+	// Стало:
+	if (!Weapon.IsValid() || !Weapon.Definition || !Weapon.Definition->WeaponProps.EquippedWeaponMesh)
 
-	SetSkeletalMeshAsset(Weapon.Definition->EquippedWeaponMesh);
-	SetRelativeTransform(Weapon.Definition->EquippedWeaponTransform);
+		SetSkeletalMeshAsset(Weapon.Definition->WeaponProps.EquippedWeaponMesh);
+	SetRelativeTransform(Weapon.Definition->WeaponProps.EquippedWeaponTransform);
 	SetHiddenInGame(false);
 }

@@ -482,7 +482,7 @@ void UHealthComponent::UseAntidote(float ToxicityReduction, float Duration)
     FStatusEffect AntidoteEffect;
     AntidoteEffect.EffectID = FName("Antidote");
     AntidoteEffect.AffectedStat = EAnlightStat::ToxinReductionRate;
-    AntidoteEffect.Value = ToxicityReduction / Duration; // сколько в секунду
+    AntidoteEffect.Value = ToxicityReduction;
     AntidoteEffect.Duration = Duration;
     AntidoteEffect.TickInterval = 1.0f;
     EffectManager->ApplyEffect(AntidoteEffect);

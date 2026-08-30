@@ -46,6 +46,7 @@ public class Anlight : ModuleRules
             "Anlight/Components/Inventory",
             "Anlight/Components/Equipment",
             "Anlight/Components/Nutrition",
+            "Anlight/Components/Fractions",
 
             // --- Items ---
             "Anlight/Items",
