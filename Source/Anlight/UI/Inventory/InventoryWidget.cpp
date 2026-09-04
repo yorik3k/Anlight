@@ -106,7 +106,26 @@ namespace InventoryUI
 			default: return TEXT("");
 		}
 	}
-	FString GetItemProperties(const FInventoryItemStack& Stack)
+
+	// RichTextBlock понимает теги вида <green>...</>. Для старого обычного
+	// TextBlock эта же функция может вернуть текст без служебных тегов.
+	void AddPropertyLine(
+		FString& Properties,
+		const FString& Text,
+		const TCHAR* StyleName,
+		const bool bUseRichText)
+	{
+		if (bUseRichText)
+		{
+			Properties += FString::Printf(TEXT("<%s>%s</>\n"), StyleName, *Text);
+		}
+		else
+		{
+			Properties += Text + TEXT("\n");
+		}
+	}
+
+	FString GetItemProperties(const FInventoryItemStack& Stack, const bool bUseRichText)
 	{
 		if (!Stack.Definition)
 		{
@@ -118,65 +137,96 @@ namespace InventoryUI
 		// Медицина
 		if (Def->MedicineProps.MedicinePower > 0.0f && Def->UsageType == EItemUsageType::PrimitiveMedkit)
 		{
-			Properties += FString::Printf(TEXT("Лечение: %.0f\n"), Def->MedicineProps.MedicinePower);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Лечение: +%.0f"), Def->MedicineProps.MedicinePower),
+				TEXT("green"), bUseRichText);
 		}
 		if (Def->MedicineProps.Duration > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Время действия: %.0f сек\n"), Def->MedicineProps.Duration);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Время действия: %.0f сек"), Def->MedicineProps.Duration),
+				TEXT("yellow"), bUseRichText);
 		}
 		if (Def->MedicineProps.ToxicityAmount > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Токсичность: +%.0f\n"), Def->MedicineProps.ToxicityAmount);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Токсичность: +%.0f"), Def->MedicineProps.ToxicityAmount),
+				TEXT("red"), bUseRichText);
 		}
 		else if (Def->MedicineProps.ToxicityAmount < 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Токсичность: %.0f\n"), Def->MedicineProps.ToxicityAmount);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Токсичность: %.0f"), Def->MedicineProps.ToxicityAmount),
+				TEXT("green"), bUseRichText);
 		}
 		if (Def->MedicineProps.ToxinReductionRate > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Вывод токсинов: %.0f/сек\n"), Def->MedicineProps.ToxinReductionRate);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Вывод токсинов: %.0f/сек"), Def->MedicineProps.ToxinReductionRate),
+				TEXT("green"), bUseRichText);
 		}
 
 		// Радиация
 		if (Def->RadiationProps.ProtectionPercent > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Защита от радиации: %.0f%%\n"), Def->RadiationProps.ProtectionPercent * 100.0f);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Защита от радиации: %.0f%%"), Def->RadiationProps.ProtectionPercent * 100.0f),
+				TEXT("green"), bUseRichText);
 		}
 		if (Def->RadiationProps.ReductionPerSecond > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Вывод радиации: %.0f/сек\n"), Def->RadiationProps.ReductionPerSecond);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Вывод радиации: %.0f/сек"), Def->RadiationProps.ReductionPerSecond),
+				TEXT("green"), bUseRichText);
 		}
 		if (Def->RadiationProps.Duration > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Время действия: %.0f сек\n"), Def->RadiationProps.Duration);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Время действия: %.0f сек"), Def->RadiationProps.Duration),
+				TEXT("yellow"), bUseRichText);
 		}
 
 		// Еда
 		if (Def->FoodProps.NutritionValue > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Сытость: +%.0f\n"), Def->FoodProps.NutritionValue);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Сытость: +%.0f"), Def->FoodProps.NutritionValue),
+				TEXT("green"), bUseRichText);
 		}
 		else if (Def->FoodProps.NutritionValue < 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Сытость: %.0f\n"), Def->FoodProps.NutritionValue);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Сытость: %.0f"), Def->FoodProps.NutritionValue),
+				TEXT("red"), bUseRichText);
 		}
 		if (Def->FoodProps.HydrationValue > 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Гидратация: +%.0f\n"), Def->FoodProps.HydrationValue);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Гидратация: +%.0f"), Def->FoodProps.HydrationValue),
+				TEXT("green"), bUseRichText);
 		}
 		else if (Def->FoodProps.HydrationValue < 0.0f)
 		{
-			Properties += FString::Printf(TEXT("Гидратация: %.0f\n"), Def->FoodProps.HydrationValue);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Гидратация: %.0f"), Def->FoodProps.HydrationValue),
+				TEXT("red"), bUseRichText);
 		}
 
 		// Оружие
 		if (Def->ItemCategory == EInventoryItemCategory::Weapon)
 		{
-			Properties += FString::Printf(TEXT("Урон: %.0f\n"), Def->WeaponProps.WeaponDamage);
-			Properties += FString::Printf(TEXT("Магазин: %d\n"), Def->WeaponProps.MagazineSize);
-			Properties += FString::Printf(TEXT("Скорострельность: %.0f выстр/мин\n"), Def->WeaponProps.RoundsPerMinute);
-			Properties += FString::Printf(TEXT("Перезарядка: %.1f сек\n"), Def->WeaponProps.ReloadSeconds);
-			
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Урон: %.0f"), Def->WeaponProps.WeaponDamage),
+				TEXT("red"), bUseRichText);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Магазин: %d"), Def->WeaponProps.MagazineSize),
+				TEXT("yellow"), bUseRichText);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Скорострельность: %.0f выстр/мин"), Def->WeaponProps.RoundsPerMinute),
+				TEXT("yellow"), bUseRichText);
+			AddPropertyLine(Properties,
+				FString::Printf(TEXT("Перезарядка: %.1f сек"), Def->WeaponProps.ReloadSeconds),
+				TEXT("yellow"), bUseRichText);
 		}
 
 		return Properties;
@@ -189,7 +239,7 @@ UInventoryWidget::UInventoryWidget(const FObjectInitializer& ObjectInitializer)
 {
 	// Нейтральная серо-графитовая база. Все значения видны и меняются
 	// в Class Defaults у WBP_Inventory без правки C++.
-	GridCellSize = 84.0f;
+	GridCellSize = 32.0f;
 	GridCellGap = 2.0f;
 	GridBackgroundColor = FLinearColor(0.045f, 0.05f, 0.055f, 1.0f);
 	EmptyCellColor = FLinearColor(0.14f, 0.15f, 0.16f, 1.0f);
@@ -223,19 +273,29 @@ void UInventoryWidget::NativeOnInitialized()
 	if (ContextUse)
 	{
 		ContextUse->OnClicked.AddDynamic(this, &UInventoryWidget::HandleUseClicked);
-		ContextUse->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
 	}
 	if (ContextDropOne)
 	{
 		ContextDropOne->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropClicked);
-		ContextDropOne->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
 	}
 	if (ContextDropAll)
 	{
 		ContextDropAll->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropAllClicked);
-		ContextDropAll->OnClicked.AddDynamic(this, &UInventoryWidget::HideContextMenu);
+	}
+	if (DetailsUse)
+	{
+		DetailsUse->OnClicked.AddDynamic(this, &UInventoryWidget::HandleUseClicked);
+	}
+	if (DetailsDropOne)
+	{
+		DetailsDropOne->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropClicked);
+	}
+	if (DetailsDropAll)
+	{
+		DetailsDropAll->OnClicked.AddDynamic(this, &UInventoryWidget::HandleDropAllClicked);
 	}
 
+	HideContextMenu();
 	RefreshInventory();
 }
 
@@ -368,9 +428,16 @@ void UInventoryWidget::RefreshInventory()
 	if (Inventory && !Inventory->Containers.IsEmpty())
 	{
 		const FContainerData& Container = Inventory->Containers[0]; // Пока только рюкзак
+		if (InventoryGridContent)
+		{
+			// SizeBox задаёт полный размер содержимого ScrollBox. Сам viewport в
+			// WBP остаётся 8x16 клеток, даже если будущий рюкзак станет выше.
+			InventoryGridContent->SetWidthOverride(Container.Width * GridCellSize);
+			InventoryGridContent->SetHeightOverride(Container.Height * GridCellSize);
+		}
 
-		// Общая подложка точно равна размеру сетки. Логический размер клетки
-		// немного больше 64, потому что UE уменьшает виджеты через DPI Scale.
+		// Общая подложка точно равна полному логическому размеру сетки.
+		// Если WBP обёрнут прокруткой, она меняет только видимую область.
 		UBorder* GridBackground = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 		GridBackground->SetBrushColor(GridBackgroundColor);
 		GridBackground->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -407,6 +474,15 @@ void UInventoryWidget::RefreshInventory()
 			}
 		}
 
+		// Отступы и подпись количества зависят от размера клетки. Поэтому после
+		// уменьшения шага до 32 пикселей иконки не становятся крошечными, а текст
+		// стака не перекрывает весь предмет. При большем шаге сохраняется старый вид.
+		const float ItemIconPadding = FMath::Clamp(GridCellSize * 0.08f, 2.0f, 6.0f);
+		const float FallbackColorPadding = FMath::Clamp(GridCellSize * 0.10f, 3.0f, 8.0f);
+		const float QuantityPadding = FMath::Clamp(GridCellSize * 0.0625f, 2.0f, 4.0f);
+		const int32 QuantityFontSize = FMath::Clamp(
+			FMath::RoundToInt(GridCellSize * 0.34f), 10, 14);
+
 		// Рисуем предметы
 		for (int32 Index = 0; Index < Inventory->GetItems().Num(); ++Index)
 		{
@@ -422,7 +498,6 @@ void UInventoryWidget::RefreshInventory()
 			ItemButton->SetInventoryIndex(Index);
 			ItemButton->OnSlotSelected.AddDynamic(this, &UInventoryWidget::HandleSlotSelected);
 			ItemButton->SetBackgroundColor(Index == SelectedStackIndex ? SelectedCellColor : ItemCellColor);
-			ItemButton->OnSlotRightClicked.AddDynamic(this, &UInventoryWidget::HandleSlotRightClicked);
 
 			if (UCanvasPanelSlot* ItemSlot = SlotGrid->AddChildToCanvas(ItemButton))
 			{
@@ -451,7 +526,7 @@ void UInventoryWidget::RefreshInventory()
 				{
 					ScaleSlot->SetHorizontalAlignment(HAlign_Fill);
 					ScaleSlot->SetVerticalAlignment(VAlign_Fill);
-					ScaleSlot->SetPadding(FMargin(6.0f));
+					ScaleSlot->SetPadding(FMargin(ItemIconPadding));
 				}
 
 				UImage* IconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
@@ -467,7 +542,7 @@ void UInventoryWidget::RefreshInventory()
 				{
 					CubeSlot->SetHorizontalAlignment(HAlign_Fill);
 					CubeSlot->SetVerticalAlignment(VAlign_Fill);
-					CubeSlot->SetPadding(FMargin(8.0f));
+					CubeSlot->SetPadding(FMargin(FallbackColorPadding));
 				}
 			}
 
@@ -478,13 +553,13 @@ void UInventoryWidget::RefreshInventory()
 				QuantityText->SetText(FText::FromString(FString::Printf(TEXT("x%d"), Stack.Quantity)));
 				QuantityText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 				FSlateFontInfo Font = QuantityText->GetFont();
-				Font.Size = 14;
+				Font.Size = QuantityFontSize;
 				QuantityText->SetFont(Font);
 				if (UOverlaySlot* QuantitySlot = ItemOverlay->AddChildToOverlay(QuantityText))
 				{
 					QuantitySlot->SetHorizontalAlignment(HAlign_Right);
 					QuantitySlot->SetVerticalAlignment(VAlign_Bottom);
-					QuantitySlot->SetPadding(FMargin(4.0f));
+					QuantitySlot->SetPadding(FMargin(QuantityPadding));
 				}
 			}
 		}
@@ -553,6 +628,16 @@ void UInventoryWidget::UpdateSelectionPanel()
 		? &Inventory->GetItems()[SelectedStackIndex]
 		: nullptr;
 
+	for (UButton* ActionButton : {
+		ContextUse.Get(), ContextDropOne.Get(), ContextDropAll.Get(),
+		DetailsUse.Get(), DetailsDropOne.Get(), DetailsDropAll.Get() })
+	{
+		if (ActionButton)
+		{
+			ActionButton->SetIsEnabled(bHasSelection);
+		}
+	}
+
 	Name->SetText(SelectedStack ? InventoryUI::GetItemName(*SelectedStack)
 		: FText::FromString(TEXT("НЕТ ПРЕДМЕТА")));
 
@@ -570,15 +655,30 @@ void UInventoryWidget::UpdateSelectionPanel()
 		// Характеристики отдельно
 		
 		// Характеристики
-		if (characterisics)
+		if (characteristicsRichText)
 		{
-			FString PropertiesText = InventoryUI::GetItemProperties(*SelectedStack);
-			characterisics->SetText(FText::FromString(PropertiesText));
+			const FString PropertiesText = InventoryUI::GetItemProperties(*SelectedStack, true);
+			characteristicsRichText->SetText(FText::FromString(PropertiesText));
+			characteristicsRichText->SetAutoWrapText(true);
+		}
+		else if (characterisics)
+		{
+			// Старые копии WBP без RichTextBlock всё ещё показывают обычный текст.
+			characterisics->SetText(FText::FromString(
+				InventoryUI::GetItemProperties(*SelectedStack, false)));
 		}
 	}
 	else
 	{
 		description->SetText(FText::FromString(TEXT("Выберите предмет в рюкзаке.")));
+		if (characteristicsRichText)
+		{
+			characteristicsRichText->SetText(FText::GetEmpty());
+		}
+		if (characterisics)
+		{
+			characterisics->SetText(FText::GetEmpty());
+		}
 	}
 	if (SelectedStack)
 	{
@@ -756,6 +856,7 @@ void UInventoryWidget::UpdateWeaponSlots()
 
 void UInventoryWidget::HandleSlotSelected(const int32 SlotIndex)
 {
+	HideContextMenu();
 	SelectedStackIndex = SlotIndex;
 	if (Inventory && Inventory->GetItems().IsValidIndex(SelectedStackIndex))
 	{
@@ -766,6 +867,7 @@ void UInventoryWidget::HandleSlotSelected(const int32 SlotIndex)
 
 void UInventoryWidget::HandleUseClicked()
 {
+	HideContextMenu();
 	if (Inventory && !SelectedItemId.IsNone())
 	{
 		OnItemUsed.Broadcast(SelectedItemId);
@@ -774,6 +876,7 @@ void UInventoryWidget::HandleUseClicked()
 
 void UInventoryWidget::HandleDropClicked()
 {
+	HideContextMenu();
 	if (Inventory && !SelectedItemId.IsNone())
 	{
 		Inventory->DropItem(SelectedItemId, 1);
@@ -782,6 +885,7 @@ void UInventoryWidget::HandleDropClicked()
 
 void UInventoryWidget::HandleDropAllClicked()
 {
+	HideContextMenu();
 	if (Inventory && !SelectedItemId.IsNone())
 	{
 		Inventory->DropItem(SelectedItemId, Inventory->GetItemCount(SelectedItemId));
@@ -790,6 +894,7 @@ void UInventoryWidget::HandleDropAllClicked()
 
 void UInventoryWidget::HandleCloseClicked()
 {
+	HideContextMenu();
 	SetVisibility(ESlateVisibility::Collapsed);
 	if (APlayerController* PlayerController = GetOwningPlayer())
 	{
@@ -812,6 +917,7 @@ void UInventoryWidget::HandleWeapSecondClicked()
 
 void UInventoryWidget::HandleWeaponSlotClicked(const EWeaponEquipmentSlot EquipmentSlot)
 {
+	HideContextMenu();
 	if (!Inventory)
 	{
 		return;
@@ -835,16 +941,40 @@ void UInventoryWidget::HandleWeaponSlotClicked(const EWeaponEquipmentSlot Equipm
 }
 void UInventoryWidget::HandleSlotRightClicked(int32 SlotIndex, FVector2D MousePosition)
 {
+	if (!Inventory || !Inventory->GetItems().IsValidIndex(SlotIndex))
+	{
+		HideContextMenu();
+		return;
+	}
+
 	SelectedStackIndex = SlotIndex;
-	UpdateSelectionPanel();
+	SelectedItemId = Inventory->GetItems()[SlotIndex].ItemId;
+	RefreshInventory();
 
 	if (ContextMenu)
 	{
 		ContextMenu->SetVisibility(ESlateVisibility::Visible);
+		ContextMenu->ForceLayoutPrepass();
 
 		if (UCanvasPanelSlot* MenuSlot = Cast<UCanvasPanelSlot>(ContextMenu->Slot))
 		{
-			MenuSlot->SetPosition(MousePosition);
+			UPanelWidget* MenuParent = ContextMenu->GetParent();
+			const FGeometry& ParentGeometry = MenuParent
+				? MenuParent->GetCachedGeometry()
+				: GetCachedGeometry();
+			const FVector2D LocalMousePosition = ParentGeometry.AbsoluteToLocal(MousePosition);
+			FVector2D MenuSize = MenuSlot->GetSize();
+			if (MenuSize.X <= 0.0f || MenuSize.Y <= 0.0f)
+			{
+				MenuSize = ContextMenu->GetDesiredSize();
+			}
+			const FVector2D WidgetSize = ParentGeometry.GetLocalSize();
+			const FVector2D DesiredPosition = LocalMousePosition + FVector2D(8.0f, 8.0f);
+			MenuSlot->SetAnchors(FAnchors(0.0f, 0.0f));
+			MenuSlot->SetAlignment(FVector2D::ZeroVector);
+			MenuSlot->SetPosition(FVector2D(
+				FMath::Clamp(DesiredPosition.X, 0.0f, FMath::Max(0.0f, WidgetSize.X - MenuSize.X)),
+				FMath::Clamp(DesiredPosition.Y, 0.0f, FMath::Max(0.0f, WidgetSize.Y - MenuSize.Y))));
 		}
 	}
 }
@@ -857,29 +987,44 @@ void UInventoryWidget::HideContextMenu()
 	}
 }
 
-FReply UInventoryWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+FReply UInventoryWidget::NativeOnPreviewMouseButtonDown(
+	const FGeometry& InGeometry,
+	const FPointerEvent& InMouseEvent)
 {
-	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
-	{
-		FVector2D MousePos = InMouseEvent.GetScreenSpacePosition();
+	const FVector2D ScreenPosition = InMouseEvent.GetScreenSpacePosition();
+	const bool bContextMenuVisible = ContextMenu &&
+		ContextMenu->GetVisibility() == ESlateVisibility::Visible;
 
-		if (SelectedStackIndex != INDEX_NONE && ContextMenu)
-		{
-			ContextMenu->SetVisibility(ESlateVisibility::Visible);
-			if (UCanvasPanelSlot* MenuSlot = Cast<UCanvasPanelSlot>(ContextMenu->Slot))
-			{
-				MenuSlot->SetPosition(MousePos);
-			}
-			return FReply::Handled();
-		}
-		else if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
-		{
-			// Скрываем меню по ЛКМ
-			HideContextMenu();
-		}
-		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
-		
+	// Клик внутри самого меню должен дойти до его кнопок. Любой клик снаружи
+	// сначала закрывает старое меню.
+	if (bContextMenuVisible && ContextMenu->GetCachedGeometry().IsUnderLocation(ScreenPosition))
+	{
+		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+	}
+	if (bContextMenuVisible)
+	{
+		HideContextMenu();
 	}
 
-	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	// ПКМ проверяет геометрию только настоящих кнопок предметов. Пустые клетки,
+	// описание и экипировка не могут открыть контекстное меню.
+	const bool bInsideGridViewport = !InventoryGridViewport ||
+		InventoryGridViewport->GetCachedGeometry().IsUnderLocation(ScreenPosition);
+	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton &&
+		SlotGrid && bInsideGridViewport)
+	{
+		for (int32 ChildIndex = SlotGrid->GetChildrenCount() - 1; ChildIndex >= 0; --ChildIndex)
+		{
+			if (UInventorySlotButton* ItemButton = Cast<UInventorySlotButton>(SlotGrid->GetChildAt(ChildIndex)))
+			{
+				if (ItemButton->GetCachedGeometry().IsUnderLocation(ScreenPosition))
+				{
+					HandleSlotRightClicked(ItemButton->GetInventoryIndex(), ScreenPosition);
+					return FReply::Handled();
+				}
+			}
+		}
+	}
+
+	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 }

@@ -12,14 +12,15 @@ UInventoryComponent::UInventoryComponent()
 	// Инвентарь меняется только по вызову функций, поэтому Tick ему не нужен.
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// Создаём дефолтный контейнер — рюкзак 6x5
+	// Создаём базовый рюкзак: восемь колонок и шестнадцать строк.
+	// Конкретный предмет всё ещё может занимать сразу несколько клеток.
 	if (Containers.IsEmpty())
 	{
 		FContainerData Backpack;
 		Backpack.ContainerId = FName(TEXT("Backpack"));
 		Backpack.DisplayName = FText::FromString(TEXT("Рюкзак"));
-		Backpack.Width = 6;
-		Backpack.Height = 5;
+		Backpack.Width = 8;
+		Backpack.Height = 16;
 		Containers.Add(Backpack);
 	}
 }

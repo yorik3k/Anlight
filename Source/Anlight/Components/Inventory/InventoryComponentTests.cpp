@@ -64,6 +64,53 @@ bool FInventoryGridMoveTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FInventoryGridDimensionsAndBoundsTest,
+	"Anlight.Inventory.GridDimensionsAndBounds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FInventoryGridDimensionsAndBoundsTest::RunTest(const FString& Parameters)
+{
+	UInventoryComponent* Inventory = NewObject<UInventoryComponent>();
+
+	TestEqual(TEXT("Создан один базовый контейнер"), Inventory->Containers.Num(), 1);
+	if (Inventory->Containers.IsEmpty())
+	{
+		// Без контейнера следующие проверки не имеют смысла, но тест завершится
+		// понятной ошибкой выше вместо обращения к несуществующему элементу.
+		return false;
+	}
+
+	const FContainerData& Backpack = Inventory->Containers[0];
+	TestEqual(TEXT("Ширина рюкзака равна восьми клеткам"), Backpack.Width, 8);
+	TestEqual(TEXT("Высота рюкзака равна шестнадцати клеткам"), Backpack.Height, 16);
+
+	FInventoryItemStack OneCell;
+	OneCell.ItemId = FName(TEXT("BoundsProbe"));
+	OneCell.Width = 1;
+	OneCell.Height = 1;
+
+	// Координаты начинаются с нуля, поэтому последняя допустимая клетка — (7, 15).
+	TestTrue(TEXT("Последняя клетка находится внутри рюкзака"),
+		Inventory->CanPlaceItem(OneCell, 0, 7, 15));
+	TestFalse(TEXT("Нельзя выйти за правую границу рюкзака"),
+		Inventory->CanPlaceItem(OneCell, 0, 8, 15));
+	TestFalse(TEXT("Нельзя выйти за нижнюю границу рюкзака"),
+		Inventory->CanPlaceItem(OneCell, 0, 7, 16));
+	TestFalse(TEXT("Нельзя использовать отрицательную координату"),
+		Inventory->CanPlaceItem(OneCell, 0, -1, 0));
+
+	// В 8x16 ровно 128 клеток. Запрос на 129 предметов должен принять только
+	// те 128, для которых действительно найдено свободное место.
+	UInventoryItemDefinition* UnitItem = InventoryTests::MakeItem(TEXT("CapacityUnit"), 1);
+	TestEqual(TEXT("В полный рюкзак помещаются ровно 128 предметов 1x1"),
+		Inventory->AddItemDefinition(UnitItem, 129), 128);
+	TestEqual(TEXT("Каждая клетка занята отдельным стаком"), Inventory->GetItems().Num(), 128);
+	TestEqual(TEXT("Лишний предмет не добавляется в заполненный рюкзак"),
+		Inventory->AddItemDefinition(UnitItem, 1), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FInventoryWeaponSlotsTest,
 	"Anlight.Inventory.WeaponSlots",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

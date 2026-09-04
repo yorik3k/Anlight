@@ -86,12 +86,13 @@ struct ANLIGHT_API FContainerData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")
 	FText DisplayName;
 
-	// Размер сетки в клетках.
+	// Базовый рюкзак имеет восемь колонок и шестнадцать строк.
+	// Эти значения описывают вместимость, а не размер клетки на экране.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
-	int32 Width = 6;
+	int32 Width = 8;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container", meta = (ClampMin = "1"))
-	int32 Height = 5;
+	int32 Height = 16;
 
 	// Какие типы предметов можно класть (пусто = всё).
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Container")

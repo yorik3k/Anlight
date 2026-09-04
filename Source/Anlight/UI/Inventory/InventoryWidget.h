@@ -37,8 +37,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void InitializeInventory(UInventoryComponent* InInventory);
 
-	// Размер и цвета сетки настраиваются в Class Defaults у WBP_Inventory.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory UI|Grid Style", meta = (ClampMin = "48.0"))
+	// Это логический шаг одной квадратной клетки. Значение 32 означает 32x32
+	// пикселя до применения общего DPI-масштаба интерфейса Unreal Engine.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory UI|Grid Style", meta = (ClampMin = "16.0"))
 	float GridCellSize;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory UI|Grid Style", meta = (ClampMin = "0.0", ClampMax = "8.0"))
@@ -64,6 +65,16 @@ public:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UCanvasPanel> SlotGrid;
 
+	// Внутренний размер полной сетки. В WBP он лежит внутри ScrollBox:
+	// видимая область остаётся фиксированной, а более высокая сетка прокручивается.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<USizeBox> InventoryGridContent;
+
+	// Фиксированная видимая рамка ScrollBox. Нужна также для проверки, что
+	// ПКМ действительно находится над видимой частью рюкзака.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<USizeBox> InventoryGridViewport;
+
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> Capacity;
 
@@ -78,6 +89,11 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> characterisics;
+
+	// Новый блок характеристик умеет окрашивать отдельные строки. Старый
+	// characterisics оставлен выше как безопасный запасной вариант для старых WBP.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<URichTextBlock> characteristicsRichText;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UImage> icon;
@@ -136,10 +152,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UButton> ContextDropAll;
 
+	// Эти же действия постоянно видны в карточке выбранного предмета.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> DetailsUse;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> DetailsDropOne;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UButton> DetailsDropAll;
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeDestruct() override;
-	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnPreviewMouseButtonDown(
+		const FGeometry& InGeometry,
+		const FPointerEvent& InMouseEvent) override;
 
 private:
 	// Полностью обновляет слоты после любого изменения содержимого рюкзака.

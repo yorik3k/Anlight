@@ -13,10 +13,13 @@ void UInventorySlotButton::SetInventoryIndex(const int32 InSlotIndex)
 	SlotIndex = InSlotIndex;
 }
 
+int32 UInventorySlotButton::GetInventoryIndex() const
+{
+	return SlotIndex;
+}
+
 void UInventorySlotButton::HandleClicked()
 {
 	// Главный виджет узнает, какую именно ячейку выбрал игрок.
 	OnSlotSelected.Broadcast(SlotIndex);
 }
-
-
