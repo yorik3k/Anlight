@@ -18,6 +18,7 @@
 #include "Components/OverlaySlot.h"
 #include "Components/PanelWidget.h"
 #include "Components/ScaleBox.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
@@ -254,6 +255,14 @@ void UInventoryWidget::NativeOnInitialized()
 	AddWeaponSlotLabel(WeapSlingButt, FText::FromString(TEXT("СЛОТ 1  •  КЛАВИША 5")));
 	AddWeaponSlotLabel(WeapSecondButt, FText::FromString(TEXT("СЛОТ 2  •  КЛАВИША 6")));
 
+	// Клавиша I скрывает весь виджет через SetVisibility. Следим за этим здесь,
+	// чтобы при следующем открытии старое меню не появлялось снова.
+	OnVisibilityChanged.AddUniqueDynamic(this, &UInventoryWidget::HandleInventoryVisibilityChanged);
+	if (InventoryGridScroll)
+	{
+		InventoryGridScroll->OnUserScrolled.AddUniqueDynamic(this, &UInventoryWidget::HandleInventoryGridScrolled);
+	}
+
 	// Биндим кнопки из WBP
 	
 	if (close)
@@ -418,6 +427,10 @@ void UInventoryWidget::UpdateRadiationText(float CurrentRadiation, float MaxRadi
 
 void UInventoryWidget::RefreshInventory()
 {
+	// После изменения содержимого старый номер слота может принадлежать уже
+	// другому предмету. Открытое для прежнего предмета меню больше не нужно.
+	HideContextMenu();
+
 	if (!SlotGrid || !Capacity)
 	{
 		return;
@@ -645,7 +658,9 @@ void UInventoryWidget::UpdateSelectionPanel()
 	{
 		// Описание + применение
 		FString DescriptionText = InventoryUI::GetItemDescription(*SelectedStack).ToString();
-		FString UsageText = InventoryUI::GetUsageTypeName(SelectedStack->Definition->UsageType);
+		const FString UsageText = SelectedStack->Definition
+			? InventoryUI::GetUsageTypeName(SelectedStack->Definition->UsageType)
+			: FString();
 		if (!UsageText.IsEmpty())
 		{
 			DescriptionText += TEXT("\nПрименение: ") + UsageText;
@@ -985,6 +1000,19 @@ void UInventoryWidget::HideContextMenu()
 	{
 		ContextMenu->SetVisibility(ESlateVisibility::Collapsed);
 	}
+}
+
+void UInventoryWidget::HandleInventoryVisibilityChanged(const ESlateVisibility InVisibility)
+{
+	if (InVisibility == ESlateVisibility::Hidden || InVisibility == ESlateVisibility::Collapsed)
+	{
+		HideContextMenu();
+	}
+}
+
+void UInventoryWidget::HandleInventoryGridScrolled(float /*CurrentOffset*/)
+{
+	HideContextMenu();
 }
 
 FReply UInventoryWidget::NativeOnPreviewMouseButtonDown(

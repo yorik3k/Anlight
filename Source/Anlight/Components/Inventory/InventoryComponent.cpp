@@ -477,6 +477,12 @@ bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, con
 		DroppedItem->InitializeItem(ItemId, Quantity, MaxStackSize);
 	}
 	DroppedItem->FinishSpawning(SpawnTransform);
+	// Blueprint может отменить создание в Construction Script. В таком случае
+	// предмет остаётся в рюкзаке, а не исчезает без объекта на карте.
+	if (!IsValid(DroppedItem) || DroppedItem->IsActorBeingDestroyed())
+	{
+		return false;
+	}
 	DroppedItem->SetDroppedPhysicsEnabled(true);
 
 	// Удаляем предмет из рюкзака только после успешного создания объекта.

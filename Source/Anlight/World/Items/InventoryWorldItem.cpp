@@ -3,6 +3,7 @@
 #include "World/Items/InventoryWorldItem.h"
 
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Items/InventoryItemDefinition.h"
@@ -13,9 +14,19 @@ AInventoryWorldItem::AInventoryWorldItem()
 	// Предмет не выполняет постоянную логику, поэтому Tick ему не нужен.
 	PrimaryActorTick.bCanEverTick = false;
 
+	ItemCollision = CreateDefaultSubobject<UBoxComponent>(TEXT("ItemCollision"));
+	SetRootComponent(ItemCollision);
+	ItemCollision->InitBoxExtent(FVector(12.5f));
+	ItemCollision->SetCollisionProfileName(TEXT("PhysicsActor"));
+	ItemCollision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	ItemCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	ItemCollision->SetSimulatePhysics(false);
+
+	// Модель не должна быть корнем: её локальное смещение из Data Asset
+	// иначе меняет координаты самого предмета и переносит его к началу карты.
 	ItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ItemMesh"));
-	SetRootComponent(ItemMesh);
-	ItemMesh->SetCollisionProfileName(TEXT("PhysicsActor"));
+	ItemMesh->SetupAttachment(ItemCollision);
+	ItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ItemMesh->SetSimulatePhysics(false);
 	ItemMesh->SetRelativeScale3D(FVector(0.25f));
 
@@ -36,11 +47,27 @@ void AInventoryWorldItem::OnConstruction(const FTransform& Transform)
 		// Обновляем стак после изменения Data Asset или свойств объекта в редакторе.
 		InitializeItemDefinition(ItemDefinition, FMath::Max(1, ItemStack.Quantity));
 	}
+	UpdateItemCollision();
 }
 
 void AInventoryWorldItem::SetDroppedPhysicsEnabled(const bool bEnabled)
 {
-	ItemMesh->SetSimulatePhysics(bEnabled);
+	UpdateItemCollision();
+	ItemCollision->SetSimulatePhysics(bEnabled);
+}
+
+void AInventoryWorldItem::UpdateItemCollision()
+{
+	// Физика живёт на корневой коробке, а не на визуальной модели.
+	// Так предмет не проваливается через пол из-за отсутствующей mesh-коллизии.
+	ItemMesh->SetSimulatePhysics(false);
+	ItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (const UStaticMesh* Mesh = ItemMesh->GetStaticMesh())
+	{
+		const FBox Bounds = Mesh->GetBoundingBox().TransformBy(ItemMesh->GetRelativeTransform());
+		const FVector Extent = Bounds.Min.GetAbs().ComponentMax(Bounds.Max.GetAbs());
+		ItemCollision->SetBoxExtent(Extent.ComponentMax(FVector(2.0f)));
+	}
 }
 
 void AInventoryWorldItem::InitializeItem(const FName ItemId, const int32 Quantity, const int32 MaxStackSize)
@@ -85,6 +112,7 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 		ItemMesh->SetStaticMesh(Definition->WorldMesh);
 		ItemMesh->SetRelativeTransform(Definition->WorldMeshTransform);
 	}
+	UpdateItemCollision();
 }
 
 int32 AInventoryWorldItem::PickUp(UInventoryComponent* TargetInventory)

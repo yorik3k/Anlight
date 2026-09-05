@@ -13,6 +13,7 @@ class UInventoryComponent;
 class UButton;
 class UImage;
 class USizeBox;
+class UScrollBox;
 class UTextBlock;
 class UCanvasPanel;  
 class UNutritionComponent;
@@ -74,6 +75,10 @@ public:
 	// ПКМ действительно находится над видимой частью рюкзака.
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<USizeBox> InventoryGridViewport;
+
+	// При прокрутке закрываем меню, чтобы оно не оставалось над другим предметом.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
+	TObjectPtr<UScrollBox> InventoryGridScroll;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> Capacity;
@@ -246,4 +251,10 @@ private:
 
 	UFUNCTION()
 	void HideContextMenu();
+
+	UFUNCTION()
+	void HandleInventoryVisibilityChanged(ESlateVisibility InVisibility);
+
+	UFUNCTION()
+	void HandleInventoryGridScrolled(float CurrentOffset);
 };

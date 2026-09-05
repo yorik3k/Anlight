@@ -10,6 +10,7 @@
 class UInventoryComponent;
 class UInventoryItemDefinition;
 class UStaticMeshComponent;
+class UBoxComponent;
 
 // Предмет, который лежит в игровом мире и может быть подобран.
 // Если своей модели пока нет, используется маленький тестовый куб.
@@ -21,6 +22,11 @@ class ANLIGHT_API AInventoryWorldItem : public AActor
 public:
 	AInventoryWorldItem();
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	// Коробка отвечает за падение на землю и наведение для подбора.
+	// Она работает даже у моделей, у которых художник ещё не сделал коллизию.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
+	TObjectPtr<UBoxComponent> ItemCollision;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 	TObjectPtr<UStaticMeshComponent> ItemMesh;
@@ -43,4 +49,8 @@ public:
 	// Переносит столько предметов, сколько поместится в целевой инвентарь.
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	int32 PickUp(UInventoryComponent* TargetInventory);
+
+private:
+	// Подгоняет простую коллизию под размер и локальное смещение модели.
+	void UpdateItemCollision();
 };
