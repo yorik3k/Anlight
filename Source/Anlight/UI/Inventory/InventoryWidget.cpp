@@ -108,6 +108,37 @@ namespace InventoryUI
 		}
 	}
 
+	// Calories persent
+	float GetFoodVariancePercent(EFoodType FoodType)
+	{
+		switch (FoodType)
+		{
+			case EFoodType::Canned: return 2.0f;
+			case EFoodType::Bakery: return 3.0f;
+			case EFoodType::MeatFish: return 6.0f;
+			case EFoodType::Vegetables: return 10.0f;
+			case EFoodType::SweetsSnacks: return 3.0f;
+			default: return 0.0f;
+		}
+	}
+	// Convert Hunger to calories with persent
+	int32 ConvertNutritionToCalories(float NutritionValue, FName ItemId, EFoodType FoodType)
+	{
+		const float BaseCalories = NutritionValue * 25.0f; // 1 hung = 1 cal.
+		const float VariancePercent = GetFoodVariancePercent(FoodType);
+
+		if (VariancePercent < 0.0f)
+		{
+			return FMath::RoundToInt(BaseCalories);
+		}
+		// Decrement hash from ItemID get 
+		const uint32 Hash = GetTypeHash(ItemId);
+		const float NormalizedHash = (static_cast<float>(Hash % 10000) / 5000.0f) - 1.0f;
+		const float Variance = BaseCalories * (VariancePercent / 100.0f) * NormalizedHash;
+		return FMath::RoundToInt(BaseCalories + Variance);
+
+	}
+
 	// RichTextBlock понимает теги вида <green>...</>. Для старого обычного
 	// TextBlock эта же функция может вернуть текст без служебных тегов.
 	void AddPropertyLine(
@@ -191,13 +222,14 @@ namespace InventoryUI
 		if (Def->FoodProps.NutritionValue > 0.0f)
 		{
 			AddPropertyLine(Properties,
-				FString::Printf(TEXT("Сытость: +%.0f"), Def->FoodProps.NutritionValue),
-				TEXT("green"), bUseRichText);
+				FString::Printf(TEXT("Энергетическая ценность: %d ккал"), ConvertNutritionToCalories(
+					Def->FoodProps.NutritionValue, Stack.ItemId, Def->FoodProps.FoodType)),
+				TEXT("yellow"), bUseRichText);
 		}
 		else if (Def->FoodProps.NutritionValue < 0.0f)
 		{
 			AddPropertyLine(Properties,
-				FString::Printf(TEXT("Сытость: %.0f"), Def->FoodProps.NutritionValue),
+				FString::Printf(TEXT("Увеличивает голод")),
 				TEXT("red"), bUseRichText);
 		}
 		if (Def->FoodProps.HydrationValue > 0.0f)
