@@ -35,6 +35,17 @@ enum class EItemUsageType : uint8
 	Radioprotector,
 	Radioreducer
 };
+// food type enum
+UENUM(BlueprintType)
+enum class EFoodType : uint8
+{
+	None,
+	Canned,
+	Bakery,
+	MeatFish,
+	Vegetables,
+	SweetsSnacks
+};
 
 USTRUCT(BlueprintType)
 struct FMedicineProperties
@@ -80,6 +91,11 @@ struct FFoodProperties
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Food")
 	float HydrationValue = 0.0f;
+
+	// food type
+	UPROPERTY(EditAnywhere,BlueprintReadOnly, Category = "Food")
+	EFoodType FoodType = EFoodType::None;
+
 };
 
 USTRUCT(BlueprintType)
