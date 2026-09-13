@@ -448,49 +448,56 @@ void AMainCharacter::PickUpFocusedItem()
 }
 void AMainCharacter::UseItem(FName ItemId)
 {
-    if (!InventoryComponent || !HealthComponent)
-        return;
-
-    const TArray<FInventoryItemStack>& Items = InventoryComponent->GetItems();
-    for (const FInventoryItemStack& Stack : Items)
+    if (!InventoryComponent) return;
+    const auto& Items = InventoryComponent->GetItems();
+    for (int32 Index = 0; Index < Items.Num(); ++Index)
     {
-        if (Stack.ItemId != ItemId)
-            continue;
+        if (Items[Index].ItemId == ItemId)
+        {
+            UseItemFromStorage(EInventoryStorage::Base, Index);
+            return;
+        }
+    }
+}
 
-        if (!Stack.Definition)
-            continue;
-
+void AMainCharacter::UseItemFromStorage(EInventoryStorage Storage, int32 StackIndex)
+{
+    if (!InventoryComponent || !HealthComponent) return;
+    const auto& Items = InventoryComponent->GetItemsInStorage(Storage);
+    if (!Items.IsValidIndex(StackIndex) || !Items[StackIndex].Definition) return;
+    // Copy: removal broadcasts UI updates and may invalidate the original array.
+    const FInventoryItemStack Stack = Items[StackIndex];
         switch (Stack.Definition->UsageType)
         {
         case EItemUsageType::PrimitiveMedkit:
             HealthComponent->UseMedkitEDC(Stack.Definition->MedicineProps.MedicinePower);
-            InventoryComponent->RemoveItem(ItemId, 1);
+            InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             break;
 
         case EItemUsageType::TourniquetType:
             HealthComponent->UseTourniquet(Stack.Definition->MedicineProps.MedicinePower);
-            InventoryComponent->RemoveItem(ItemId, 1);
+            InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             break;
 
         case EItemUsageType::PainkillerItem:
             HealthComponent->UsePainkiller(
                 Stack.Definition->MedicineProps.Duration,
                 Stack.Definition->MedicineProps.ToxicityAmount);
-            InventoryComponent->RemoveItem(ItemId, 1);
+            InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             break;
 
         case EItemUsageType::Antidote:
             HealthComponent->UseAntidote(
                 Stack.Definition->MedicineProps.ToxinReductionRate,  // Скорость вывода
                 Stack.Definition->MedicineProps.Duration);            // Длительность
-            InventoryComponent->RemoveItem(ItemId, 1);
+            InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             break;
 
         case EItemUsageType::Food:
             if (NutritionComponent)
             {
                 NutritionComponent->Eat(Stack.Definition->FoodProps.NutritionValue);
-                InventoryComponent->RemoveItem(ItemId, 1);
+                InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             }
             break;
 
@@ -498,7 +505,7 @@ void AMainCharacter::UseItem(FName ItemId)
             if (NutritionComponent)
             {
                 NutritionComponent->Drink(Stack.Definition->FoodProps.HydrationValue);
-                InventoryComponent->RemoveItem(ItemId, 1);
+                InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             }
             break;
 
@@ -508,7 +515,7 @@ void AMainCharacter::UseItem(FName ItemId)
                 HealthComponent->UseRadioprotector(
                     Stack.Definition->RadiationProps.ProtectionPercent,
                     Stack.Definition->RadiationProps.Duration);  
-                InventoryComponent->RemoveItem(ItemId, 1);
+                InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             }
             break;
 
@@ -518,7 +525,7 @@ void AMainCharacter::UseItem(FName ItemId)
                 HealthComponent->UseRadioreducer(
                     Stack.Definition->RadiationProps.ReductionPerSecond,
                     Stack.Definition->RadiationProps.Duration);  
-                InventoryComponent->RemoveItem(ItemId, 1);
+                InventoryComponent->RemoveFromStack(Storage, StackIndex, 1);
             }
             break;
 
@@ -526,8 +533,7 @@ void AMainCharacter::UseItem(FName ItemId)
             break;
         }
 
-        return;
-    }
+
 }
 
 void AMainCharacter::ClearInventoryFocus()
@@ -537,6 +543,23 @@ void AMainCharacter::ClearInventoryFocus()
     {
         InteractionPromptWidget->HidePrompt();
     }
+}
+
+void AMainCharacter::GiveBackpackTestKit()
+{
+    if (!InventoryComponent) return;
+    const TCHAR* Paths[] = {
+        TEXT("/Game/AnlightContent/Items/Backpacks/DA_Backpack_Compact"),
+        TEXT("/Game/AnlightContent/Items/Backpacks/DA_Backpack_Berkut"),
+        TEXT("/Game/AnlightContent/Items/Backpacks/DA_Backpack_Berkut"),
+        TEXT("/Game/AnlightContent/Items/Backpacks/DA_Backpack_Raid")
+    };
+    int32 Added = 0;
+    for (const TCHAR* Path : Paths)
+        if (auto* Definition = LoadObject<UInventoryItemDefinition>(nullptr, Path))
+            Added += InventoryComponent->AddItemDefinition(Definition, 1);
+    if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 6, FColor::Silver,
+        FString::Printf(TEXT("Рюкзаки: добавлено %d / 4"), Added));
 }
 
 void AMainCharacter::HandleInventoryWidgetClosed()

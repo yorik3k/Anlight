@@ -40,6 +40,7 @@ public:
 	TObjectPtr<UInventoryItemDefinition> ItemDefinition;
 
 	void InitializeItem(FName ItemId, int32 Quantity, int32 MaxStackSize);
+	void InitializeItemStack(const FInventoryItemStack& Stack);
 
 	// Заполняет ItemStack данными из Data Asset.
 	UFUNCTION(BlueprintCallable, Category = "Inventory")

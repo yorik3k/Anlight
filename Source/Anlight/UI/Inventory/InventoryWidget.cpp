@@ -9,6 +9,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/Inventory/BackpackStorage.h"
 #include "Components/Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
 #include "Components/Health/HealthComponent.h"
@@ -134,6 +135,15 @@ namespace InventoryUI
 		}
 		FString Properties;
 		const UInventoryItemDefinition* Def = Stack.Definition;
+		if (Stack.BackpackStorage)
+		{
+			const auto& Grid = Stack.BackpackStorage->Grid;
+			int32 Used = 0;
+			for (const auto& Item : Stack.BackpackStorage->Items) Used += Item.Width * Item.Height;
+			AddPropertyLine(Properties, FString::Printf(TEXT("Сетка: %d × %d  •  %d ячеек"),
+				Grid.Width, Grid.Height, Grid.Width * Grid.Height), TEXT("green"), bUseRichText);
+			AddPropertyLine(Properties, FString::Printf(TEXT("Занято: %d / %d"), Used, Grid.Width * Grid.Height), TEXT("yellow"), bUseRichText);
+		}
 
 		// Медицина
 		if (Def->MedicineProps.MedicinePower > 0.0f && Def->UsageType == EItemUsageType::PrimitiveMedkit)
@@ -252,6 +262,10 @@ void UInventoryWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 	PrepareFixedAspectImages();
+	if (Button_Backpack) Button_Backpack->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackSlotClicked);
+	if (BackpackUnequip) BackpackUnequip->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackUnequip);
+	if (DetailsTransfer) DetailsTransfer->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleTransferClicked);
+	if (BackpackGridScroll) BackpackGridScroll->OnUserScrolled.AddUniqueDynamic(this, &UInventoryWidget::HandleInventoryGridScrolled);
 	AddWeaponSlotLabel(WeapSlingButt, FText::FromString(TEXT("СЛОТ 1  •  КЛАВИША 5")));
 	AddWeaponSlotLabel(WeapSecondButt, FText::FromString(TEXT("СЛОТ 2  •  КЛАВИША 6")));
 
@@ -425,28 +439,18 @@ void UInventoryWidget::UpdateRadiationText(float CurrentRadiation, float MaxRadi
 	}
 }
 
-void UInventoryWidget::RefreshInventory()
+void UInventoryWidget::BuildStorageGrid(UCanvasPanel* Grid, USizeBox* Content, EInventoryStorage Storage)
 {
-	// После изменения содержимого старый номер слота может принадлежать уже
-	// другому предмету. Открытое для прежнего предмета меню больше не нужно.
-	HideContextMenu();
-
-	if (!SlotGrid || !Capacity)
-	{
-		return;
-	}
-
-	SlotGrid->ClearChildren();
-
-	if (Inventory && !Inventory->Containers.IsEmpty())
-	{
-		const FContainerData& Container = Inventory->Containers[0]; // Пока только рюкзак
-		if (InventoryGridContent)
+    if (!Grid) return;
+    Grid->ClearChildren();
+    if (!Inventory) return;
+		const FContainerData Container = Inventory->GetStorageGrid(Storage);
+		if (Content)
 		{
 			// SizeBox задаёт полный размер содержимого ScrollBox. Сам viewport в
 			// WBP остаётся 8x16 клеток, даже если будущий рюкзак станет выше.
-			InventoryGridContent->SetWidthOverride(Container.Width * GridCellSize);
-			InventoryGridContent->SetHeightOverride(Container.Height * GridCellSize);
+			Content->SetWidthOverride(Container.Width * GridCellSize);
+			Content->SetHeightOverride(Container.Height * GridCellSize);
 		}
 
 		// Общая подложка точно равна полному логическому размеру сетки.
@@ -454,7 +458,7 @@ void UInventoryWidget::RefreshInventory()
 		UBorder* GridBackground = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 		GridBackground->SetBrushColor(GridBackgroundColor);
 		GridBackground->SetVisibility(ESlateVisibility::HitTestInvisible);
-		if (UCanvasPanelSlot* BackgroundSlot = SlotGrid->AddChildToCanvas(GridBackground))
+		if (UCanvasPanelSlot* BackgroundSlot = Grid->AddChildToCanvas(GridBackground))
 		{
 			BackgroundSlot->SetPosition(FVector2D::ZeroVector);
 			BackgroundSlot->SetSize(FVector2D(
@@ -473,7 +477,7 @@ void UInventoryWidget::RefreshInventory()
 				EmptyCell->SetBrushColor(EmptyCellColor);
 				EmptyCell->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-				if (UCanvasPanelSlot* CellSlot = SlotGrid->AddChildToCanvas(EmptyCell))
+				if (UCanvasPanelSlot* CellSlot = Grid->AddChildToCanvas(EmptyCell))
 				{
 					CellSlot->SetPosition(FVector2D(
 						X * GridCellSize + GridCellGap,
@@ -497,9 +501,9 @@ void UInventoryWidget::RefreshInventory()
 			FMath::RoundToInt(GridCellSize * 0.34f), 10, 14);
 
 		// Рисуем предметы
-		for (int32 Index = 0; Index < Inventory->GetItems().Num(); ++Index)
+		for (int32 Index = 0; Index < Inventory->GetItemsInStorage(Storage).Num(); ++Index)
 		{
-			const FInventoryItemStack& Stack = Inventory->GetItems()[Index];
+			const FInventoryItemStack& Stack = Inventory->GetItemsInStorage(Storage)[Index];
 
 			// Пропускаем неразмещённые предметы
 			if (Stack.ContainerIndex != 0 || Stack.PositionX < 0 || Stack.PositionY < 0)
@@ -509,10 +513,12 @@ void UInventoryWidget::RefreshInventory()
 
 			UInventorySlotButton* ItemButton = WidgetTree->ConstructWidget<UInventorySlotButton>(UInventorySlotButton::StaticClass());
 			ItemButton->SetInventoryIndex(Index);
-			ItemButton->OnSlotSelected.AddDynamic(this, &UInventoryWidget::HandleSlotSelected);
-			ItemButton->SetBackgroundColor(Index == SelectedStackIndex ? SelectedCellColor : ItemCellColor);
+			if (Storage == EInventoryStorage::Backpack)
+                ItemButton->OnSlotSelected.AddDynamic(this, &UInventoryWidget::HandleBackpackItemSelected);
+            else ItemButton->OnSlotSelected.AddDynamic(this, &UInventoryWidget::HandleSlotSelected);
+			ItemButton->SetBackgroundColor(Index == SelectedStackIndex && Storage == SelectedStorage ? SelectedCellColor : ItemCellColor);
 
-			if (UCanvasPanelSlot* ItemSlot = SlotGrid->AddChildToCanvas(ItemButton))
+			if (UCanvasPanelSlot* ItemSlot = Grid->AddChildToCanvas(ItemButton))
 			{
 				ItemSlot->SetPosition(FVector2D(
 					Stack.PositionX * GridCellSize + GridCellGap,
@@ -577,55 +583,49 @@ void UInventoryWidget::RefreshInventory()
 			}
 		}
 
-	}
+}
 
-	// Обновляем Capacity
-	int32 UsedCells = 0;
-	int32 TotalCells = 0;
-	int32 TotalItems = 0;
-	if (Inventory)
-	{
-		if (!Inventory->Containers.IsEmpty())
-		{
-			TotalCells = Inventory->Containers[0].Width * Inventory->Containers[0].Height;
-		}
-		for (const FInventoryItemStack& Stack : Inventory->GetItems())
-		{
-			TotalItems += Stack.Quantity;
-			if (Stack.ContainerIndex == 0)
-			{
-				UsedCells += Stack.Width * Stack.Height;
-			}
-		}
-	}
-	Capacity->SetText(FText::FromString(FString::Printf(
-		TEXT("%d / %d ячеек  •  %d предметов"), UsedCells, TotalCells, TotalItems)));
-	
-	if (portableWeight && Inventory)
-	{
-		int32 TotalWeightGrams = Inventory->GetTotalWeightGrams();
-		portableWeight->SetText(FText::FromString(
-			FString::Printf(TEXT("%s / 30 кг"),
-				*InventoryUI::FormatWeight(TotalWeightGrams))));
-	}
+void UInventoryWidget::RefreshInventory()
+{
+    HideContextMenu();
+    if (!Inventory) return;
+    // Preserve selection by instance, not by an array index reused after deletion.
+    const auto& SelectedItems = Inventory->GetItemsInStorage(SelectedStorage);
+    SelectedStackIndex = SelectedItems.IndexOfByPredicate([this](const FInventoryItemStack& Item) {
+        return Item.InstanceId == SelectedInstanceId && SelectedInstanceId.IsValid();
+    });
+    if (SelectedStackIndex == INDEX_NONE)
+    {
+        const auto Other = SelectedStorage == EInventoryStorage::Base ? EInventoryStorage::Backpack : EInventoryStorage::Base;
+        const auto& OtherItems = Inventory->GetItemsInStorage(Other);
+        SelectedStackIndex = OtherItems.IndexOfByPredicate([this](const FInventoryItemStack& Item) {
+            return Item.InstanceId == SelectedInstanceId && SelectedInstanceId.IsValid();
+        });
+        if (SelectedStackIndex != INDEX_NONE) SelectedStorage = Other;
+        else
+        {
+            SelectedStorage = Inventory->GetItems().IsEmpty() ? EInventoryStorage::Backpack : EInventoryStorage::Base;
+            SelectedStackIndex = Inventory->GetItemsInStorage(SelectedStorage).IsEmpty() ? INDEX_NONE : 0;
+        }
+    }
+    const auto* Stack = GetSelectedStack();
+    SelectedItemId = Stack ? Stack->ItemId : NAME_None;
+    SelectedInstanceId = Stack ? Stack->InstanceId : FGuid();
 
-	// Обновляем выбор
-	if (Inventory && !Inventory->GetItems().IsEmpty())
-	{
-		if (!Inventory->GetItems().IsValidIndex(SelectedStackIndex))
-		{
-			SelectedStackIndex = 0;
-		}
-		SelectedItemId = Inventory->GetItems()[SelectedStackIndex].ItemId;
-	}
-	else
-	{
-		SelectedItemId = NAME_None;
-		SelectedStackIndex = INDEX_NONE;
-	}
-
-	UpdateSelectionPanel();
-	UpdateWeaponSlots();
+    BuildStorageGrid(SlotGrid, InventoryGridContent, EInventoryStorage::Base);
+    UpdateBackpackPanel();
+    int32 Used = 0, Count = 0;
+    for (const auto& Item : Inventory->GetItems())
+    {
+        if (Item.ContainerIndex == 0) { Used += Item.Width * Item.Height; Count += Item.Quantity; }
+    }
+    const auto Grid = Inventory->GetStorageGrid(EInventoryStorage::Base);
+    if (Capacity) Capacity->SetText(FText::FromString(FString::Printf(
+        TEXT("%d / %d ячеек  •  %d предметов"), Used, Grid.Width * Grid.Height, Count)));
+    if (portableWeight) portableWeight->SetText(FText::FromString(FString::Printf(
+        TEXT("%s / 30 кг"), *InventoryUI::FormatWeight(Inventory->GetTotalWeightGrams()))));
+    UpdateSelectionPanel();
+    UpdateWeaponSlots();
 }
 
 void UInventoryWidget::UpdateSelectionPanel()
@@ -635,11 +635,8 @@ void UInventoryWidget::UpdateSelectionPanel()
 		return;
 	}
 
-	const int32 Count = Inventory && !SelectedItemId.IsNone() ? Inventory->GetItemCount(SelectedItemId) : 0;
-	const bool bHasSelection = Count > 0;
-	const FInventoryItemStack* SelectedStack = Inventory && Inventory->GetItems().IsValidIndex(SelectedStackIndex)
-		? &Inventory->GetItems()[SelectedStackIndex]
-		: nullptr;
+	const bool bHasSelection = GetSelectedStack() != nullptr;
+	const FInventoryItemStack* SelectedStack = GetSelectedStack();
 
 	for (UButton* ActionButton : {
 		ContextUse.Get(), ContextDropOne.Get(), ContextDropAll.Get(),
@@ -653,6 +650,18 @@ void UInventoryWidget::UpdateSelectionPanel()
 
 	Name->SetText(SelectedStack ? InventoryUI::GetItemName(*SelectedStack)
 		: FText::FromString(TEXT("НЕТ ПРЕДМЕТА")));
+
+	const bool bBackpack = SelectedStack && SelectedStack->BackpackStorage;
+	const bool bUsable = bBackpack || (SelectedStack && SelectedStack->Definition &&
+		SelectedStack->Definition->UsageType != EItemUsageType::None);
+	if (DetailsUse) DetailsUse->SetIsEnabled(bUsable);
+	if (ContextUse) ContextUse->SetIsEnabled(bUsable);
+	const FText UseLabel = FText::FromString(bBackpack ? TEXT("Надеть рюкзак") : TEXT("Использовать"));
+	if (DetailsUseLabel) DetailsUseLabel->SetText(UseLabel);
+	if (ContextUse) if (auto* Label = Cast<UTextBlock>(ContextUse->GetContent())) Label->SetText(UseLabel);
+	if (DetailsTransfer) DetailsTransfer->SetIsEnabled(bHasSelection && !bBackpack && Inventory->HasEquippedBackpack());
+	if (DetailsTransferLabel) DetailsTransferLabel->SetText(FText::FromString(
+		SelectedStorage == EInventoryStorage::Base ? TEXT("В надетый рюкзак →") : TEXT("← В основной инвентарь")));
 
 	if (SelectedStack)
 	{
@@ -697,9 +706,7 @@ void UInventoryWidget::UpdateSelectionPanel()
 	}
 	if (SelectedStack)
 	{
-		int32 StackWeight = SelectedStack->Definition
-			? SelectedStack->Definition->WeightGrams * SelectedStack->Quantity
-			: 500 * SelectedStack->Quantity;
+		int32 StackWeight = UInventoryComponent::GetStackWeightGrams(*SelectedStack);
 
 		ammount->SetText(FText::FromString(FString::Printf(
 			TEXT("ВЕС: %s   •   СТАК: %d / %d"),
@@ -853,9 +860,7 @@ void UInventoryWidget::UpdateWeaponSlots()
 	UpdateSlotImage(WeapSlingImage, Sling);
 	UpdateSlotImage(WeapSecondImage, Secondary);
 
-	const FInventoryItemStack* SelectedStack = Inventory->GetItems().IsValidIndex(SelectedStackIndex)
-		? &Inventory->GetItems()[SelectedStackIndex]
-		: nullptr;
+	const FInventoryItemStack* SelectedStack = GetSelectedStack();
 	const bool bSelectedWeapon = SelectedStack && SelectedStack->Definition &&
 		SelectedStack->Definition->ItemCategory == EInventoryItemCategory::Weapon;
 
@@ -869,42 +874,50 @@ void UInventoryWidget::UpdateWeaponSlots()
 	}
 }
 
-void UInventoryWidget::HandleSlotSelected(const int32 SlotIndex)
+void UInventoryWidget::HandleSlotSelected(int32 Index) { SelectItem(EInventoryStorage::Base, Index); }
+void UInventoryWidget::HandleBackpackItemSelected(int32 Index) { SelectItem(EInventoryStorage::Backpack, Index); }
+
+const FInventoryItemStack* UInventoryWidget::GetSelectedStack() const
 {
-	HideContextMenu();
-	SelectedStackIndex = SlotIndex;
-	if (Inventory && Inventory->GetItems().IsValidIndex(SelectedStackIndex))
-	{
-		SelectedItemId = Inventory->GetItems()[SelectedStackIndex].ItemId;
-	}
-	RefreshInventory();
+    if (!Inventory) return nullptr;
+    const auto& Items = Inventory->GetItemsInStorage(SelectedStorage);
+    return Items.IsValidIndex(SelectedStackIndex) ? &Items[SelectedStackIndex] : nullptr;
+}
+
+void UInventoryWidget::SelectItem(EInventoryStorage Storage, int32 Index)
+{
+    if (!Inventory || !Inventory->GetItemsInStorage(Storage).IsValidIndex(Index)) return;
+    SelectedStorage = Storage;
+    SelectedStackIndex = Index;
+    SelectedInstanceId = Inventory->GetItemsInStorage(Storage)[Index].InstanceId;
+    RefreshInventory();
 }
 
 void UInventoryWidget::HandleUseClicked()
 {
-	HideContextMenu();
-	if (Inventory && !SelectedItemId.IsNone())
-	{
-		OnItemUsed.Broadcast(SelectedItemId);
-	}
+    HideContextMenu();
+    const auto* Stack = GetSelectedStack();
+    if (!Stack) return;
+    if (Stack->BackpackStorage) { HandleBackpackSlotClicked(); return; }
+    if (auto* Character = Cast<AMainCharacter>(GetOwningPlayerPawn()))
+        Character->UseItemFromStorage(SelectedStorage, SelectedStackIndex);
+    else if (SelectedStorage == EInventoryStorage::Base) OnItemUsed.Broadcast(SelectedItemId);
 }
 
 void UInventoryWidget::HandleDropClicked()
 {
-	HideContextMenu();
-	if (Inventory && !SelectedItemId.IsNone())
-	{
-		Inventory->DropItem(SelectedItemId, 1);
-	}
+    HideContextMenu();
+    if (GetSelectedStack()) ShowActionResult(Inventory->DropStack(SelectedStorage, SelectedStackIndex, 1),
+        FText::FromString(TEXT("Не удалось выбросить предмет.")));
 }
 
 void UInventoryWidget::HandleDropAllClicked()
 {
-	HideContextMenu();
-	if (Inventory && !SelectedItemId.IsNone())
-	{
-		Inventory->DropItem(SelectedItemId, Inventory->GetItemCount(SelectedItemId));
-	}
+    HideContextMenu();
+    const auto* Stack = GetSelectedStack();
+    // The action affects this stack only. Identical bags must NEVER be grouped by ItemId.
+    if (Stack) ShowActionResult(Inventory->DropStack(SelectedStorage, SelectedStackIndex, Stack->Quantity),
+        FText::FromString(TEXT("Не удалось выбросить выбранный стак.")));
 }
 
 void UInventoryWidget::HandleCloseClicked()
@@ -938,15 +951,13 @@ void UInventoryWidget::HandleWeaponSlotClicked(const EWeaponEquipmentSlot Equipm
 		return;
 	}
 
-	const FInventoryItemStack* SelectedStack = Inventory->GetItems().IsValidIndex(SelectedStackIndex)
-		? &Inventory->GetItems()[SelectedStackIndex]
-		: nullptr;
+	const FInventoryItemStack* SelectedStack = GetSelectedStack();
 	const bool bSelectedWeapon = SelectedStack && SelectedStack->Definition &&
 		SelectedStack->Definition->ItemCategory == EInventoryItemCategory::Weapon;
 
 	if (bSelectedWeapon)
 	{
-		Inventory->EquipWeapon(SelectedStackIndex, EquipmentSlot);
+		Inventory->EquipWeaponFromStorage(SelectedStorage, SelectedStackIndex, EquipmentSlot);
 	}
 	else
 	{
@@ -956,14 +967,15 @@ void UInventoryWidget::HandleWeaponSlotClicked(const EWeaponEquipmentSlot Equipm
 }
 void UInventoryWidget::HandleSlotRightClicked(int32 SlotIndex, FVector2D MousePosition)
 {
-	if (!Inventory || !Inventory->GetItems().IsValidIndex(SlotIndex))
+	if (!Inventory || !Inventory->GetItemsInStorage(SelectedStorage).IsValidIndex(SlotIndex))
 	{
 		HideContextMenu();
 		return;
 	}
 
 	SelectedStackIndex = SlotIndex;
-	SelectedItemId = Inventory->GetItems()[SlotIndex].ItemId;
+	SelectedInstanceId = Inventory->GetItemsInStorage(SelectedStorage)[SlotIndex].InstanceId;
+	SelectedItemId = Inventory->GetItemsInStorage(SelectedStorage)[SlotIndex].ItemId;
 	RefreshInventory();
 
 	if (ContextMenu)
@@ -1013,46 +1025,4 @@ void UInventoryWidget::HandleInventoryVisibilityChanged(const ESlateVisibility I
 void UInventoryWidget::HandleInventoryGridScrolled(float /*CurrentOffset*/)
 {
 	HideContextMenu();
-}
-
-FReply UInventoryWidget::NativeOnPreviewMouseButtonDown(
-	const FGeometry& InGeometry,
-	const FPointerEvent& InMouseEvent)
-{
-	const FVector2D ScreenPosition = InMouseEvent.GetScreenSpacePosition();
-	const bool bContextMenuVisible = ContextMenu &&
-		ContextMenu->GetVisibility() == ESlateVisibility::Visible;
-
-	// Клик внутри самого меню должен дойти до его кнопок. Любой клик снаружи
-	// сначала закрывает старое меню.
-	if (bContextMenuVisible && ContextMenu->GetCachedGeometry().IsUnderLocation(ScreenPosition))
-	{
-		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
-	}
-	if (bContextMenuVisible)
-	{
-		HideContextMenu();
-	}
-
-	// ПКМ проверяет геометрию только настоящих кнопок предметов. Пустые клетки,
-	// описание и экипировка не могут открыть контекстное меню.
-	const bool bInsideGridViewport = !InventoryGridViewport ||
-		InventoryGridViewport->GetCachedGeometry().IsUnderLocation(ScreenPosition);
-	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton &&
-		SlotGrid && bInsideGridViewport)
-	{
-		for (int32 ChildIndex = SlotGrid->GetChildrenCount() - 1; ChildIndex >= 0; --ChildIndex)
-		{
-			if (UInventorySlotButton* ItemButton = Cast<UInventorySlotButton>(SlotGrid->GetChildAt(ChildIndex)))
-			{
-				if (ItemButton->GetCachedGeometry().IsUnderLocation(ScreenPosition))
-				{
-					HandleSlotRightClicked(ItemButton->GetInventoryIndex(), ScreenPosition);
-					return FReply::Handled();
-				}
-			}
-		}
-	}
-
-	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 }

@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/RichTextBlock.h"
+#include "Components/Inventory/InventoryTypes.h"
 #include "InventoryWidget.generated.h"
 
 // Forvard-declaration
@@ -16,6 +17,7 @@ class USizeBox;
 class UScrollBox;
 class UTextBlock;
 class UCanvasPanel;  
+class UBorder;
 class UNutritionComponent;
 class URadiationComponent;
 enum class EWeaponEquipmentSlot : uint8;
@@ -79,6 +81,38 @@ public:
 	// При прокрутке закрываем меню, чтобы оно не оставалось над другим предметом.
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UScrollBox> InventoryGridScroll;
+
+	// These panels/controls are authored in WBP_Inventory, not positioned in C++.
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UBorder> BackpackPanel;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UCanvasPanel> BackpackGrid;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<USizeBox> BackpackGridContent;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<USizeBox> BackpackGridViewport;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UScrollBox> BackpackGridScroll;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UTextBlock> BackpackTitle;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UTextBlock> BackpackCapacity;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UButton> Button_Backpack;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UImage> BackpackEquippedIcon;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UImage> BackpackIcon;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UButton> BackpackUnequip;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UButton> DetailsTransfer;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UTextBlock> DetailsTransferLabel;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UTextBlock> DetailsUseLabel;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
+	TObjectPtr<UTextBlock> InventoryActionMessage;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI")
 	TObjectPtr<UTextBlock> Capacity;
@@ -173,14 +207,30 @@ protected:
 	virtual FReply NativeOnPreviewMouseButtonDown(
 		const FGeometry& InGeometry,
 		const FPointerEvent& InMouseEvent) override;
+	virtual void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 private:
+	friend class FBackpackWidgetTest;
 	// Полностью обновляет слоты после любого изменения содержимого рюкзака.
 	UFUNCTION()
 	void RefreshInventory();
 
 	UFUNCTION()
 	void HandleSlotSelected(int32 SlotIndex);
+	UFUNCTION()
+	void HandleBackpackItemSelected(int32 SlotIndex);
+	UFUNCTION()
+	void HandleBackpackSlotClicked();
+	UFUNCTION()
+	void HandleBackpackUnequip();
+	UFUNCTION()
+	void HandleTransferClicked();
+	void SelectItem(EInventoryStorage Storage, int32 Index);
+	const FInventoryItemStack* GetSelectedStack() const;
+	void BuildStorageGrid(UCanvasPanel* Grid, USizeBox* Content, EInventoryStorage Storage);
+	void UpdateBackpackPanel();
+	void ShowActionResult(bool bSuccess, const FText& Failure);
 
 	UFUNCTION()
 	void HandleUseClicked();
@@ -213,6 +263,9 @@ private:
 	// а Item Id — для подсчёта и выбрасывания всех одинаковых предметов.
 	FName SelectedItemId = NAME_None;
 	int32 SelectedStackIndex = INDEX_NONE;
+	EInventoryStorage SelectedStorage = EInventoryStorage::Base;
+	FGuid SelectedInstanceId;
+	FIntPoint DragCellOffset = FIntPoint::ZeroValue;
 
 	// Рамка остаётся фиксированного размера, а сама иконка вписывается внутрь
 	// без растягивания по ширине или высоте.

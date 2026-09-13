@@ -7,6 +7,14 @@
 
 class AInventoryWorldItem;
 class UInventoryItemDefinition;
+class UBackpackStorage;
+
+UENUM(BlueprintType)
+enum class EInventoryStorage : uint8
+{
+	Base,
+	Backpack
+};
 
 // Два оружейных места, которые уже нарисованы в WBP_Inventory.
 // None нужен, когда персонаж убрал оружие из рук.
@@ -23,6 +31,13 @@ USTRUCT(BlueprintType)
 struct ANLIGHT_API FInventoryItemStack
 {
 	GENERATED_BODY()
+
+	// Stable identity of this stack/physical backpack, NOT its shared ItemId.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
+	FGuid InstanceId;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Instanced, Category = "Inventory|Backpack")
+	TObjectPtr<UBackpackStorage> BackpackStorage;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
 	FName ItemId = NAME_None;

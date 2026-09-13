@@ -16,6 +16,7 @@ class UStaminaComponent;
 class USprintComponent;
 class UJumpComponent;
 class UInventoryComponent;
+enum class EInventoryStorage : uint8;
 class UInventoryWidget;
 class UInteractionPromptWidget;
 class UInventoryItemDefinition;
@@ -180,6 +181,12 @@ public:
     // use item
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void UseItem(FName ItemId);
+
+    void UseItemFromStorage(EInventoryStorage Storage, int32 StackIndex);
+
+    // Opt-in test kit: two identical Berkut instances plus small/large backpacks.
+    UFUNCTION(Exec)
+    void GiveBackpackTestKit();
 
 protected:
     UPROPERTY(EditAnywhere, Category = "Death")

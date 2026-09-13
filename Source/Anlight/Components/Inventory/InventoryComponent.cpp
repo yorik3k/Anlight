@@ -1,6 +1,7 @@
 // логика инвентаря
 
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/Inventory/BackpackStorage.h"
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -47,7 +48,7 @@ int32 UInventoryComponent::AddItemDefinition(UInventoryItemDefinition* ItemDefin
 	return AddItemInternal(
 		ItemDefinition->ItemId,
 		Quantity,
-		ItemDefinition->ItemCategory == EInventoryItemCategory::Weapon
+		(ItemDefinition->ItemCategory == EInventoryItemCategory::Weapon || ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack)
 			? 1
 			: ItemDefinition->MaxStackSize,
 		ItemDefinition->WorldItemClass,
@@ -73,7 +74,8 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 	// Сначала заполняем уже существующие неполные стаки этого предмета.
 	for (FInventoryItemStack& Stack : ItemStacks)
 	{
-		if (Stack.ItemId != ItemId || Stack.Quantity >= Stack.MaxStackSize)
+		if (Stack.ItemId != ItemId || Stack.Quantity >= Stack.MaxStackSize || Stack.BackpackStorage ||
+			(ItemDefinition && ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack))
 		{
 			continue;
 		}
@@ -109,6 +111,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		NewStack.Definition = ItemDefinition;
 		NewStack.Width = SafeWidth;
 		NewStack.Height = SafeHeight;
+		UBackpackStorage::InitializeInstance(NewStack);
 
 		// Ищем свободное место в сетке
 		int32 ContainerIdx, PosX, PosY;
@@ -126,6 +129,19 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		Remaining -= NewStack.Quantity;
 	}
 
+	// Pickups prefer the base inventory, then available space in the worn bag.
+	if (Remaining > 0 && HasEquippedBackpack() &&
+		(!ItemDefinition || ItemDefinition->ItemCategory != EInventoryItemCategory::Backpack))
+	{
+		FInventoryItemStack Prototype;
+		Prototype.ItemId = ItemId;
+		Prototype.Definition = ItemDefinition;
+		Prototype.WorldItemClass = WorldItemClass;
+		Prototype.MaxStackSize = SafeMaxStackSize;
+		Prototype.Width = SafeWidth;
+		Prototype.Height = SafeHeight;
+		Remaining -= AddToEquippedBackpack(Prototype, Remaining);
+	}
 	const int32 Added = Quantity - Remaining;
 	if (Added > 0)
 	{
@@ -148,7 +164,7 @@ int32 UInventoryComponent::RemoveItem(const FName ItemId, const int32 Quantity)
 	for (int32 Index = ItemStacks.Num() - 1; Index >= 0 && Remaining > 0; --Index)
 	{
 		FInventoryItemStack& Stack = ItemStacks[Index];
-		if (Stack.ItemId != ItemId)
+		if (Stack.ItemId != ItemId || Stack.BackpackStorage)
 		{
 			continue;
 		}
@@ -426,6 +442,16 @@ bool UInventoryComponent::HasEquippedWeapon(const EWeaponEquipmentSlot Slot) con
 
 bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, const float ForwardDistance)
 {
+	// An ItemId cannot distinguish identical backpacks. Legacy callers may drop
+	// a single unambiguous instance only; UI uses DropStack for the exact selection.
+	for (int32 Index = 0; Index < ItemStacks.Num(); ++Index)
+	{
+		if (ItemStacks[Index].ItemId == ItemId && ItemStacks[Index].BackpackStorage)
+		{
+			return Quantity == 1 && GetItemCount(ItemId) == 1 &&
+				DropStack(EInventoryStorage::Base, Index, 1, ForwardDistance);
+		}
+	}
 	// Сначала убеждаемся, что предметы есть и что владелец находится в игровом мире.
 	if (Quantity <= 0 || GetItemCount(ItemId) < Quantity || !GetOwner() || !GetWorld())
 	{
@@ -493,8 +519,10 @@ int32 UInventoryComponent::GetTotalWeightGrams() const
 	int32 TotalWeight = 0;
 	for (const FInventoryItemStack& Stack : ItemStacks)
 	{
-		int32 ItemWeight = Stack.Definition ? Stack.Definition->WeightGrams : 500;
-		TotalWeight += ItemWeight * Stack.Quantity;
+		TotalWeight += GetStackWeightGrams(Stack);
 	}
+	TotalWeight += GetStackWeightGrams(EquippedBackpack);
+	TotalWeight += GetStackWeightGrams(SlingWeapon);
+	TotalWeight += GetStackWeightGrams(SecondaryWeapon);
 	return TotalWeight;
 }

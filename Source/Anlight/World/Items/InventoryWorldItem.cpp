@@ -3,6 +3,7 @@
 #include "World/Items/InventoryWorldItem.h"
 
 #include "Components/Inventory/InventoryComponent.h"
+#include "Components/Inventory/BackpackStorage.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -72,10 +73,20 @@ void AInventoryWorldItem::UpdateItemCollision()
 
 void AInventoryWorldItem::InitializeItem(const FName ItemId, const int32 Quantity, const int32 MaxStackSize)
 {
+	if (ItemStack.ItemId != ItemId) ItemStack = FInventoryItemStack();
 	ItemStack.ItemId = ItemId;
 	ItemStack.Quantity = FMath::Max(1, Quantity);
 	ItemStack.MaxStackSize = FMath::Max(1, MaxStackSize);
 	ItemStack.WorldItemClass = GetClass();
+	UBackpackStorage::InitializeInstance(ItemStack);
+}
+
+void AInventoryWorldItem::InitializeItemStack(const FInventoryItemStack& Stack)
+{
+	ItemStack = Stack;
+	ItemDefinition = Stack.Definition;
+	if (ItemDefinition) InitializeItemDefinition(ItemDefinition, Stack.Quantity);
+	else InitializeItem(Stack.ItemId, Stack.Quantity, Stack.MaxStackSize);
 }
 
 void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Definition, const int32 Quantity)
@@ -87,6 +98,7 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 
 	// Копируем в стак только данные, нужные во время игры. Полное описание
 	// остаётся в Definition и используется интерфейсом.
+	if (ItemStack.ItemId != Definition->ItemId) ItemStack = FInventoryItemStack();
 	ItemDefinition = Definition;
 	ItemStack.ItemId = Definition->ItemId;
 	ItemStack.Quantity = FMath::Max(1, Quantity);
@@ -104,6 +116,7 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 		ItemStack.WorldItemClass = GetClass();
 	}
 	ItemStack.Definition = Definition;
+	UBackpackStorage::InitializeInstance(ItemStack);
 
 	// Data Asset может сразу дать модели оружия или предмета нужный вид в мире.
 	// Если WorldMesh не назначен, оставляем модель из Blueprint или тестовый куб.
@@ -123,18 +136,15 @@ int32 AInventoryWorldItem::PickUp(UInventoryComponent* TargetInventory)
 	}
 
 	// Компонент может принять всё количество или только часть, если рюкзак заполнен.
-	const int32 Added = ItemDefinition
-		? TargetInventory->AddItemDefinition(ItemDefinition, ItemStack.Quantity)
-		: TargetInventory->AddItem(
-			ItemStack.ItemId,
-			ItemStack.Quantity,
-			ItemStack.MaxStackSize,
-			GetClass());
+	const int32 Added = TargetInventory->AddItemStack(ItemStack);
 
 	// В мире остаётся только то количество, которое не поместилось.
 	ItemStack.Quantity -= Added;
 	if (ItemStack.Quantity <= 0)
 	{
+		// Ownership has passed to the inventory. The dead actor must not retain
+		// a second usable copy of the same storage.
+		ItemStack.BackpackStorage = nullptr;
 		Destroy();
 	}
 
