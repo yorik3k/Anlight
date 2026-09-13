@@ -54,6 +54,11 @@ public:
 	// Общий вес всех предметов в граммах
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetTotalWeightGrams() const;
+	// Contents only for a grid; equipped weight includes the worn bag AND its contents.
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetStorageWeightGrams(EInventoryStorage Storage) const;
+	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
+	int32 GetEquippedWeightGrams() const;
 
 
 
@@ -106,7 +111,7 @@ public:
 	// Whole-stack transfer. Failure leaves BOTH containers unchanged.
 	// Negative coordinates request automatic placement (and merging of ordinary stacks).
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Backpack")
-	bool TransferItem(EInventoryStorage From, int32 StackIndex, EInventoryStorage To, int32 X = -1, int32 Y = -1);
+	bool TransferItem(EInventoryStorage From, int32 StackIndex, EInventoryStorage To, int32 X = -1, int32 Y = -1, int32 Rotation = -1);
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool DropStack(EInventoryStorage Storage, int32 StackIndex, int32 Quantity = 1, float ForwardDistance = 150.0f);
@@ -143,7 +148,7 @@ private:
 	// Общая внутренняя функция для добавления
 	int32 AddItemInternal(FName ItemId, int32 Quantity, int32 MaxStackSize,
 		TSubclassOf<AInventoryWorldItem> WorldItemClass, UInventoryItemDefinition* ItemDefinition,
-		int32 ItemWidth = 1, int32 ItemHeight = 1);
+		int32 ItemWidth = 1, int32 ItemHeight = 1, int32 Rotation = 0);
 
 	// Внутренняя проверка умеет не учитывать перемещаемый стак.
 	bool CanPlaceItemInternal(const FInventoryItemStack& Item, int32 ContainerIndex,

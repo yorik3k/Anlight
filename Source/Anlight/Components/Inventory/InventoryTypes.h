@@ -67,6 +67,17 @@ struct ANLIGHT_API FInventoryItemStack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid", meta = (ClampMin = "1"))
 	int32 Height = 1;
 
+	// Clockwise quarter turns; Width/Height already describe the rotated footprint.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory|Grid")
+	int32 RotationQuarterTurns = 0;
+
+	void SetRotation(int32 Turns)
+	{
+		Turns = ((Turns % 4) + 4) % 4;
+		if ((Turns & 1) != (RotationQuarterTurns & 1)) Swap(Width, Height);
+		RotationQuarterTurns = Turns;
+	}
+
 	// Позиция левого верхнего угла в сетке.
 	// -1 = предмет не размещён, например уже лежит в оружейном слоте.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid")

@@ -2,6 +2,8 @@
 #include "UI/Inventory/InventoryDragOperation.h"
 #include "UI/Inventory/InventorySlotButton.h"
 #include "Blueprint/WidgetTree.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
@@ -31,7 +33,8 @@ void UInventoryWidget::UpdateBackpackPanel()
 	for (const auto& Stack : Inventory->GetItemsInStorage(EInventoryStorage::Backpack)) Used += Stack.Width * Stack.Height;
 	const auto Grid = Inventory->GetStorageGrid(EInventoryStorage::Backpack);
 	if (BackpackCapacity) BackpackCapacity->SetText(FText::FromString(FString::Printf(
-		TEXT("%d × %d  •  %d / %d ячеек"), Grid.Width, Grid.Height, Used, Grid.Width * Grid.Height)));
+		TEXT("%d × %d  •  %d / %d ячеек\nГруз: %.2f кг"), Grid.Width, Grid.Height, Used, Grid.Width * Grid.Height,
+		Inventory->GetStorageWeightGrams(EInventoryStorage::Backpack) / 1000.f)));
 }
 
 void UInventoryWidget::ShowActionResult(bool bSuccess, const FText& Failure)
@@ -97,7 +100,7 @@ FReply UInventoryWidget::NativeOnPreviewMouseButtonDown(const FGeometry& Geometr
 			{
 				SelectItem(Storage, Index);
 				if (Event.IsShiftDown()) { HandleTransferClicked(); return FReply::Handled(); }
-				return FReply::Handled().DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+				return FReply::Handled().SetUserFocus(TakeWidget()).DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
 			}
 		}
 	}
@@ -114,27 +117,30 @@ void UInventoryWidget::NativeOnDragDetected(const FGeometry& Geometry, const FPo
 	Operation->ItemInstance = Item->InstanceId;
 	Operation->BackpackInstance = Inventory->GetEquippedBackpack().InstanceId;
 	Operation->CellOffset = DragCellOffset;
-	Operation->Pivot = EDragPivot::MouseDown;
+	Operation->PreviewItem = *Item;
+	auto* SourceGrid = SelectedStorage == EInventoryStorage::Base ? SlotGrid.Get() : BackpackGrid.Get();
+	const float ViewportScale = FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+	Operation->VisualCellSize = GridCellSize * (SourceGrid ? SourceGrid->GetCachedGeometry().GetAccumulatedLayoutTransform().GetScale() : 1.f) / ViewportScale;
 	auto* Visual = CreateWidget<UInventoryDragVisual>(GetOwningPlayer());
 	if (Visual)
 	{
-		if (!Visual->WidgetTree) Visual->WidgetTree = NewObject<UWidgetTree>(Visual);
-		auto* Frame = Visual->WidgetTree->ConstructWidget<USizeBox>();
-		Frame->SetWidthOverride(Item->Width * GridCellSize);
-		Frame->SetHeightOverride(Item->Height * GridCellSize);
-		auto* Fit = Visual->WidgetTree->ConstructWidget<UScaleBox>();
-		Fit->SetStretch(EStretch::ScaleToFit);
-		auto* Image = Visual->WidgetTree->ConstructWidget<UImage>();
-		if (Item->Definition) Image->SetBrushFromTexture(Item->Definition->InventoryIcon, true);
-		Image->SetColorAndOpacity(FLinearColor(1, 1, 1, 0.8f));
-		Frame->SetContent(Fit);
-		Fit->SetContent(Image);
-		Visual->WidgetTree->RootWidget = Frame;
 		Visual->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Operation->DefaultDragVisual = Visual;
 	}
+	Operation->UpdatePreview();
 	HideContextMenu();
 	OutOperation = Operation;
+}
+
+FReply UInventoryWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	auto* Operation = Cast<UInventoryDragOperation>(UWidgetBlueprintLibrary::GetDragDroppingContent());
+	if (Event.GetKey() == EKeys::R && Operation && Operation->SourceWidget == this)
+	{
+		if (!Event.IsRepeat()) Operation->RotateClockwise();
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(Geometry, Event);
 }
 
 bool UInventoryWidget::NativeOnDrop(const FGeometry& Geometry, const FDragDropEvent& Event, UDragDropOperation* InOperation)
@@ -162,7 +168,7 @@ bool UInventoryWidget::NativeOnDrop(const FGeometry& Geometry, const FDragDropEv
 		const auto Local = Grid->GetCachedGeometry().AbsoluteToLocal(Position);
 		ShowActionResult(Inventory->TransferItem(Operation->Storage, Index, Target,
 			FMath::FloorToInt(Local.X / GridCellSize) - Operation->CellOffset.X,
-			FMath::FloorToInt(Local.Y / GridCellSize) - Operation->CellOffset.Y),
+			FMath::FloorToInt(Local.Y / GridCellSize) - Operation->CellOffset.Y, Operation->PreviewItem.RotationQuarterTurns),
 			FText::FromString(TEXT("Место занято, предмет выходит за границы или это другой рюкзак.")));
 		return true;
 	}

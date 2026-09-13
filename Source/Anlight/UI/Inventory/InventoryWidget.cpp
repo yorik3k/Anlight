@@ -10,6 +10,7 @@
 #include "Components/Image.h"
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Inventory/BackpackStorage.h"
+#include "UI/Inventory/InventoryDragOperation.h"
 #include "Components/Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
 #include "Components/Health/HealthComponent.h"
@@ -261,6 +262,7 @@ UInventoryWidget::UInventoryWidget(const FObjectInitializer& ObjectInitializer)
 void UInventoryWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+	SetIsFocusable(true);
 	PrepareFixedAspectImages();
 	if (Button_Backpack) Button_Backpack->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackSlotClicked);
 	if (BackpackUnequip) BackpackUnequip->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackUnequip);
@@ -537,21 +539,13 @@ void UInventoryWidget::BuildStorageGrid(UCanvasPanel* Grid, USizeBox* Content, E
 			// Иконка или цветной квадрат
 			if (Stack.Definition && Stack.Definition->InventoryIcon)
 			{
-				UScaleBox* IconScaleBox = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
-				IconScaleBox->SetStretch(EStretch::ScaleToFit);
-				IconScaleBox->SetStretchDirection(EStretchDirection::DownOnly);
-				IconScaleBox->SetVisibility(ESlateVisibility::HitTestInvisible);
-				if (UOverlaySlot* ScaleSlot = ItemOverlay->AddChildToOverlay(IconScaleBox))
+				auto* IconFrame = CreateInventoryItemIcon(WidgetTree, Stack,
+					FVector2D(Stack.Width * GridCellSize - GridCellGap, Stack.Height * GridCellSize - GridCellGap), ItemIconPadding);
+				if (UOverlaySlot* ScaleSlot = ItemOverlay->AddChildToOverlay(IconFrame))
 				{
-					ScaleSlot->SetHorizontalAlignment(HAlign_Fill);
-					ScaleSlot->SetVerticalAlignment(VAlign_Fill);
-					ScaleSlot->SetPadding(FMargin(ItemIconPadding));
+					ScaleSlot->SetHorizontalAlignment(HAlign_Center);
+					ScaleSlot->SetVerticalAlignment(VAlign_Center);
 				}
-
-				UImage* IconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-				IconImage->SetBrushFromTexture(Stack.Definition->InventoryIcon, true);
-				IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-				IconScaleBox->AddChild(IconImage);
 			}
 			else if (Stack.Definition)
 			{

@@ -107,6 +107,7 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 		: FMath::Max(1, Definition->MaxStackSize);
 	ItemStack.Width = FMath::Max(1, Definition->Width);
 	ItemStack.Height = FMath::Max(1, Definition->Height);
+	if (ItemStack.RotationQuarterTurns & 1) Swap(ItemStack.Width, ItemStack.Height);
 	if (Definition->WorldItemClass)
 	{
 		ItemStack.WorldItemClass = Definition->WorldItemClass;

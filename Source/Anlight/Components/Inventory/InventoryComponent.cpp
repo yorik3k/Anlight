@@ -59,7 +59,7 @@ int32 UInventoryComponent::AddItemDefinition(UInventoryItemDefinition* ItemDefin
 
 int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quantity,
 	const int32 MaxStackSize, const TSubclassOf<AInventoryWorldItem> WorldItemClass,
-	UInventoryItemDefinition* ItemDefinition, const int32 ItemWidth, const int32 ItemHeight)
+	UInventoryItemDefinition* ItemDefinition, const int32 ItemWidth, const int32 ItemHeight, const int32 Rotation)
 {
 	if (ItemId.IsNone() || Quantity <= 0)
 	{
@@ -111,6 +111,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		NewStack.Definition = ItemDefinition;
 		NewStack.Width = SafeWidth;
 		NewStack.Height = SafeHeight;
+		NewStack.RotationQuarterTurns = Rotation;
 		UBackpackStorage::InitializeInstance(NewStack);
 
 		// Ищем свободное место в сетке
@@ -140,6 +141,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		Prototype.MaxStackSize = SafeMaxStackSize;
 		Prototype.Width = SafeWidth;
 		Prototype.Height = SafeHeight;
+		Prototype.RotationQuarterTurns = Rotation;
 		Remaining -= AddToEquippedBackpack(Prototype, Remaining);
 	}
 	const int32 Added = Quantity - Remaining;
@@ -516,13 +518,18 @@ bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, con
 }
 int32 UInventoryComponent::GetTotalWeightGrams() const
 {
-	int32 TotalWeight = 0;
-	for (const FInventoryItemStack& Stack : ItemStacks)
-	{
-		TotalWeight += GetStackWeightGrams(Stack);
-	}
-	TotalWeight += GetStackWeightGrams(EquippedBackpack);
-	TotalWeight += GetStackWeightGrams(SlingWeapon);
-	TotalWeight += GetStackWeightGrams(SecondaryWeapon);
-	return TotalWeight;
+	// The backpack's contents belong to the equipped item, not to the base grid.
+	return GetStorageWeightGrams(EInventoryStorage::Base) + GetEquippedWeightGrams();
+}
+
+int32 UInventoryComponent::GetStorageWeightGrams(EInventoryStorage Storage) const
+{
+	int32 Weight = 0;
+	for (const auto& Stack : GetItemsInStorage(Storage)) Weight += GetStackWeightGrams(Stack);
+	return Weight;
+}
+
+int32 UInventoryComponent::GetEquippedWeightGrams() const
+{
+	return GetStackWeightGrams(EquippedBackpack) + GetStackWeightGrams(SlingWeapon) + GetStackWeightGrams(SecondaryWeapon);
 }

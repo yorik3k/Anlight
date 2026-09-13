@@ -151,19 +151,25 @@ bool UInventoryComponent::EquipWeaponFromStorage(EInventoryStorage Storage, int3
 	return true;
 }
 
-bool UInventoryComponent::TransferItem(EInventoryStorage From, int32 StackIndex, EInventoryStorage To, int32 X, int32 Y)
+bool UInventoryComponent::TransferItem(EInventoryStorage From, int32 StackIndex, EInventoryStorage To, int32 X, int32 Y, int32 Rotation)
 {
+	if (Rotation < -1 || Rotation > 3) return false;
 	auto* Source = GetMutableItems(From);
 	auto* Destination = GetMutableItems(To);
 	if (!Source || !Destination || !Source->IsValidIndex(StackIndex)) return false;
-	const FInventoryItemStack Item = (*Source)[StackIndex];
+	FInventoryItemStack Item = (*Source)[StackIndex];
+	if (Rotation >= 0) Item.SetRotation(Rotation);
 	if (To == EInventoryStorage::Backpack && (BackpackInventory::IsBackpack(Item) || Item.BackpackStorage)) return false;
 	if (Source == Destination)
 	{
-		if (From == EInventoryStorage::Base) return MoveItem(StackIndex, 0, X, Y);
-		if (!BackpackInventory::Fits(*Source, GetStorageGrid(To), Item, X, Y, StackIndex)) return false;
-		(*Source)[StackIndex].PositionX = X;
-		(*Source)[StackIndex].PositionY = Y;
+		const bool bFits = From == EInventoryStorage::Base
+			? CanPlaceItemInternal(Item, 0, X, Y, StackIndex)
+			: BackpackInventory::Fits(*Source, GetStorageGrid(To), Item, X, Y, StackIndex);
+		if (!bFits) return false;
+		Item.ContainerIndex = 0;
+		Item.PositionX = X;
+		Item.PositionY = Y;
+		(*Source)[StackIndex] = Item;
 	}
 	else
 	{
@@ -182,7 +188,7 @@ int32 UInventoryComponent::AddItemStack(const FInventoryItemStack& Stack)
 	if (!BackpackInventory::IsBackpack(Stack))
 	{
 		return AddItemInternal(Stack.ItemId, Stack.Quantity, Stack.MaxStackSize, Stack.WorldItemClass,
-			Stack.Definition, Stack.Width, Stack.Height);
+			Stack.Definition, Stack.Width, Stack.Height, Stack.RotationQuarterTurns);
 	}
 	// Backpacks are indivisible, never merge and never create a new identity on pickup.
 	if (Stack.Quantity != 1) return 0;

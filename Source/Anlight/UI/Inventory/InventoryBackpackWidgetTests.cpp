@@ -23,6 +23,12 @@
 #include "Misc/ScopeExit.h"
 #include "Serialization/BufferArchive.h"
 #include "Slate/WidgetRenderer.h"
+#include "Slate/UMGDragDropOp.h"
+#include "Slate/SObjectWidget.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Application/SlateUser.h"
+#include "Widgets/SVirtualWindow.h"
+#include "Layout/WidgetPath.h"
 #include "RenderingThread.h"
 #include "RHI.h"
 
@@ -56,6 +62,7 @@ bool FBackpackWidgetTest::RunTest(const FString&)
 	auto* Food = LoadObject<UInventoryItemDefinition>(nullptr, TEXT("/Game/AnlightContent/Items/Food/DA_EnergyDrink"));
 	if (!TestNotNull(TEXT("Sample item"), Food)) return false;
 	Inv->AddItemDefinition(Food, 3);
+	const int32 InitialWeight = Inv->GetTotalWeightGrams();
 	auto* Class = LoadClass<UInventoryWidget>(nullptr, TEXT("/Game/AnlightContent/UI/WBP_Inventory.WBP_Inventory_C"));
 	if (!TestNotNull(TEXT("WBP class"), Class)) return false;
 	auto* Widget = CreateWidget<UInventoryWidget>(Player, Class);
@@ -68,6 +75,8 @@ bool FBackpackWidgetTest::RunTest(const FString&)
 	Widget->SelectItem(EInventoryStorage::Base, 0);
 	Widget->Button_Backpack->OnClicked.Broadcast();
 	TestTrue(TEXT("Slot click equips backpack"), Inv->HasEquippedBackpack());
+	TestEqual(TEXT("Worn bag contributes to carried weight"), Inv->GetTotalWeightGrams(), InitialWeight);
+	const FString WeightBeforeTransfer = Widget->portableWeight->GetText().ToString();
 	TestEqual(TEXT("Side window appears"), Widget->BackpackPanel->GetVisibility(), ESlateVisibility::Visible);
 	if (TestNotNull(TEXT("Equipped image bound"), Widget->BackpackEquippedIcon.Get()))
 	{
@@ -78,6 +87,8 @@ bool FBackpackWidgetTest::RunTest(const FString&)
 	Widget->SelectItem(EInventoryStorage::Base, FoodIndex);
 	Widget->DetailsTransfer->OnClicked.Broadcast();
 	TestEqual(TEXT("WBP action transfers into equipped bag"), Inv->GetItemsInStorage(EInventoryStorage::Backpack).Num(), 1);
+	TestEqual(TEXT("UI carried weight unchanged after moving cargo to bag"), Widget->portableWeight->GetText().ToString(), WeightBeforeTransfer);
+	TestTrue(TEXT("Backpack panel displays cargo weight"), Widget->BackpackCapacity->GetText().ToString().Contains(TEXT("Груз:")));
 	Widget->SelectItem(EInventoryStorage::Backpack, 0);
 	TestEqual(TEXT("Selection shows correct item in second grid"), Widget->Name->GetText().ToString(), Food->DisplayName.ToString());
 	if (!GUsingNullRHI)
@@ -116,12 +127,33 @@ bool FBackpackWidgetTest::RunTest(const FString&)
 		Widget->NativeOnDragDetected(Widget->GetCachedGeometry(), RightClick, Drag);
 		if (TestNotNull(TEXT("Drag payload"), Drag))
 		{
+			auto* RotationDrag = CastChecked<UInventoryDragOperation>(Drag);
+			const auto Original = Inv->GetItemsInStorage(EInventoryStorage::Backpack)[0];
+			auto SlateDrag = FUMGDragDropOp::New(Drag, 0, Hit, Hit, 1.f, StaticCastSharedRef<SObjectWidget>(Slate));
+			auto VirtualWindow = SNew(SVirtualWindow).Size(FVector2D(1600, 900));
+			TArray<FWidgetAndPointer> DragPathWidgets;
+			DragPathWidgets.Emplace(FArrangedWidget(VirtualWindow, Widget->GetCachedGeometry()));
+			DragPathWidgets.Emplace(FArrangedWidget(Slate, Widget->GetCachedGeometry()));
+			FWidgetPath DragPath(MakeArrayView(DragPathWidgets));
+			FSlateApplication::Get().ProcessReply(DragPath, FReply::Handled().BeginDragDrop(SlateDrag), &DragPath, &RightClick);
+			const FKeyEvent RotateKey(EKeys::R, FModifierKeysState(), 0, false, 0, 0);
+			TestTrue(TEXT("R is handled during UMG drag"), Widget->NativeOnPreviewKeyDown(Widget->GetCachedGeometry(), RotateKey).IsEventHandled());
+			TestEqual(TEXT("R turns preview clockwise"), RotationDrag->PreviewItem.RotationQuarterTurns, 1);
+			TestEqual(TEXT("R swaps footprint"), RotationDrag->PreviewItem.Width, Original.Height);
+			TestEqual(TEXT("Preview never mutates source before drop"), Inv->GetItemsInStorage(EInventoryStorage::Backpack)[0].RotationQuarterTurns, 0);
+			const FKeyEvent RepeatKey(EKeys::R, FModifierKeysState(), 0, true, 0, 0);
+			Widget->NativeOnPreviewKeyDown(Widget->GetCachedGeometry(), RepeatKey);
+			TestEqual(TEXT("Holding R does not auto-spin"), RotationDrag->PreviewItem.RotationQuarterTurns, 1);
 			const auto DropAt = Widget->SlotGrid->GetCachedGeometry().LocalToAbsolute(FVector2D(6 * 72 + 12, 5 * 72 + 12));
 			const FPointerEvent DropPointer(0, DropAt, DropAt, TSet<FKey>(), EKeys::LeftMouseButton, 0, FModifierKeysState());
 			const FDragDropEvent DropEvent(DropPointer, TSharedPtr<FDragDropOperation>());
 			TestTrue(TEXT("Drop on main grid accepted"), Widget->NativeOnDrop(Widget->GetCachedGeometry(), DropEvent, Drag));
 			TestEqual(TEXT("Dragging removes item from source bag"), Inv->GetItemsInStorage(EInventoryStorage::Backpack).Num(), 0);
 			TestTrue(TEXT("Selection follows transferred instance"), Widget->SelectedStorage == EInventoryStorage::Base);
+			TestEqual(TEXT("Dropped item retains rotated footprint"), Widget->GetSelectedStack()->RotationQuarterTurns, 1);
+			FSlateApplication::Get().CancelDragDrop();
+			TestFalse(TEXT("R outside drag is not consumed"), Widget->NativeOnPreviewKeyDown(Widget->GetCachedGeometry(), RotateKey).IsEventHandled());
+			TestTrue(TEXT("Rotated item render"), Render(TEXT("Inventory_Rotated.png")));
 			Widget->DetailsTransfer->OnClicked.Broadcast();
 			TestEqual(TEXT("Can transfer back using WBP button"), Inv->GetItemsInStorage(EInventoryStorage::Backpack).Num(), 1);
 		}
