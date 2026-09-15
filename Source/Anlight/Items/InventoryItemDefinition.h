@@ -18,7 +18,8 @@ enum class EInventoryItemCategory : uint8
 	Consumable,
 	Weapon,
 	Armor,
-	Ammo
+	Ammo,
+	Backpack
 };
 
 UENUM(BlueprintType)
@@ -165,6 +166,13 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory|Grid", meta = (ClampMin = "0"))
 	int32 WeightGrams = 500;
+
+	// Capacity of ONE backpack instance, independent of its exterior footprint.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Backpack", meta = (ClampMin = "1", ClampMax = "16", EditCondition = "ItemCategory == EInventoryItemCategory::Backpack"))
+	int32 BackpackColumns = 4;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Backpack", meta = (ClampMin = "1", ClampMax = "32", EditCondition = "ItemCategory == EInventoryItemCategory::Backpack"))
+	int32 BackpackRows = 6;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World")
 	TSubclassOf<AInventoryWorldItem> WorldItemClass;

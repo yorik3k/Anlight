@@ -54,6 +54,11 @@ public:
 	// Общий вес всех предметов в граммах
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetTotalWeightGrams() const;
+	// Contents only for a grid; equipped weight includes the worn bag AND its contents.
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetStorageWeightGrams(EInventoryStorage Storage) const;
+	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
+	int32 GetEquippedWeightGrams() const;
 
 
 
@@ -73,6 +78,7 @@ public:
 	// Функция принимает только предметы с категорией Weapon.
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Equipment")
 	bool EquipWeapon(int32 StackIndex, EWeaponEquipmentSlot Slot);
+	bool EquipWeaponFromStorage(EInventoryStorage Storage, int32 StackIndex, EWeaponEquipmentSlot Slot);
 
 	// Возвращает оружие из слота в первое свободное место рюкзака.
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Equipment")
@@ -83,6 +89,40 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasEquippedWeapon(EWeaponEquipmentSlot Slot) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Backpack")
+	bool EquipBackpack(int32 StackIndex);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Backpack")
+	bool UnequipBackpack();
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Backpack")
+	FInventoryItemStack GetEquippedBackpack() const { return EquippedBackpack; }
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Backpack")
+	bool HasEquippedBackpack() const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Backpack")
+	FContainerData GetStorageGrid(EInventoryStorage Storage) const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory|Backpack")
+	TArray<FInventoryItemStack> GetStorageItems(EInventoryStorage Storage) const { return GetItemsInStorage(Storage); }
+
+	// Whole-stack transfer. Failure leaves BOTH containers unchanged.
+	// Negative coordinates request automatic placement (and merging of ordinary stacks).
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Backpack")
+	bool TransferItem(EInventoryStorage From, int32 StackIndex, EInventoryStorage To, int32 X = -1, int32 Y = -1, int32 Rotation = -1);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool DropStack(EInventoryStorage Storage, int32 StackIndex, int32 Quantity = 1, float ForwardDistance = 150.0f);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool RemoveFromStack(EInventoryStorage Storage, int32 StackIndex, int32 Quantity = 1);
+
+	// World pickup hands over the original instance instead of creating a fresh bag.
+	int32 AddItemStack(const FInventoryItemStack& Stack);
+	const TArray<FInventoryItemStack>& GetItemsInStorage(EInventoryStorage Storage) const;
+	static int32 GetStackWeightGrams(const FInventoryItemStack& Stack);
 
 	// Копия всех стаков для Blueprint
 	UFUNCTION(BlueprintPure, Category = "Inventory")
@@ -108,7 +148,7 @@ private:
 	// Общая внутренняя функция для добавления
 	int32 AddItemInternal(FName ItemId, int32 Quantity, int32 MaxStackSize,
 		TSubclassOf<AInventoryWorldItem> WorldItemClass, UInventoryItemDefinition* ItemDefinition,
-		int32 ItemWidth = 1, int32 ItemHeight = 1);
+		int32 ItemWidth = 1, int32 ItemHeight = 1, int32 Rotation = 0);
 
 	// Внутренняя проверка умеет не учитывать перемещаемый стак.
 	bool CanPlaceItemInternal(const FInventoryItemStack& Item, int32 ContainerIndex,
@@ -116,6 +156,9 @@ private:
 
 	FInventoryItemStack* GetEquipmentSlot(EWeaponEquipmentSlot Slot);
 	const FInventoryItemStack* GetEquipmentSlot(EWeaponEquipmentSlot Slot) const;
+	TArray<FInventoryItemStack>* GetMutableItems(EInventoryStorage Storage);
+	bool SpawnDroppedStack(const FInventoryItemStack& Stack, float ForwardDistance);
+	int32 AddToEquippedBackpack(const FInventoryItemStack& Prototype, int32 Quantity);
 
 	// Все предметы в инвентаре
 	UPROPERTY(VisibleAnywhere, Category = "Inventory", meta = (AllowPrivateAccess = "true"))
@@ -126,4 +169,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
 	FInventoryItemStack SecondaryWeapon;
+
+	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
+	FInventoryItemStack EquippedBackpack;
 };

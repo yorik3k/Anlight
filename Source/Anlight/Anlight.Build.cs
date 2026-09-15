@@ -22,7 +22,8 @@ public class Anlight : ModuleRules
             "SlateCore"
         });
 
-        PrivateDependencyModuleNames.AddRange(new string[] { });
+        // Off-screen WBP regression renders (no desktop/game window needed).
+        PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
 
         // ============================================================
         // ПУТИ ДЛЯ #include
