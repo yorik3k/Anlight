@@ -2,6 +2,7 @@
 #include "Components/Health/HealthComponent.h"
 #include "Components/EffectManager/EffectManager.h"
 #include "Components/Radiation/RadiationComponent.h"
+#include "Components/Inventory/InventoryComponent.h"
 #include "Core/FAnlightDamageEvent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -100,6 +101,13 @@ float UHealthComponent::ApplyDamageToPart(EBodyPart Part, float Damage, const FA
     DamageMultiplier = FMath::Max(0.1f, DamageMultiplier);
 
     float FinalDamage = Damage * DamageMultiplier;
+    if (Part == EBodyPart::Chest)
+    {
+        if (UInventoryComponent* Inventory = GetOwner()->FindComponentByClass<UInventoryComponent>())
+        {
+            FinalDamage = Inventory->ApplyTorsoArmor(FinalDamage);
+        }
+    }
     float RemainingDamage = BodyStates[Index].ApplyDamage(FinalDamage);
 
     if (FinalDamage > 15.f)

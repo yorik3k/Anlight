@@ -99,6 +99,10 @@ public:
 	TObjectPtr<UTextBlock> BackpackCapacity;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
 	TObjectPtr<UButton> Button_Backpack;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Armor")
+	TObjectPtr<UButton> Button_453;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Armor")
+	TObjectPtr<UImage> Image_894;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
 	TObjectPtr<UImage> BackpackEquippedIcon;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Inventory UI|Backpack")
@@ -247,6 +251,9 @@ private:
 
 	void UpdateSelectionPanel();
 	void UpdateWeaponSlots();
+	void UpdateArmorSlot();
+	UFUNCTION()
+	void HandleArmorSlotClicked();
 	void HandleWeaponSlotClicked(EWeaponEquipmentSlot EquipmentSlot);
 	void PrepareFixedAspectImages();
 	void AddWeaponSlotLabel(UButton* Button, const FText& Label);

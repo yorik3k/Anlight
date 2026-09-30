@@ -90,6 +90,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|Equipment")
 	bool HasEquippedWeapon(EWeaponEquipmentSlot Slot) const;
 
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Armor")
+	bool EquipPlateCarrier(EInventoryStorage Storage, int32 StackIndex);
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Armor")
+	bool UnequipPlateCarrier();
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Armor")
+	bool InsertPlate(EInventoryStorage Storage, int32 StackIndex);
+	UFUNCTION(BlueprintCallable, Category = "Inventory|Armor")
+	bool RemovePlate();
+	UFUNCTION(BlueprintPure, Category = "Inventory|Armor")
+	FInventoryItemStack GetEquippedPlateCarrier() const { return EquippedPlateCarrier; }
+	UFUNCTION(BlueprintPure, Category = "Inventory|Armor")
+	bool HasEquippedPlateCarrier() const { return EquippedPlateCarrier.IsValid(); }
+	// Applies wear to the installed plate and returns post-armor torso damage.
+	float ApplyTorsoArmor(float IncomingDamage);
+
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Backpack")
 	bool EquipBackpack(int32 StackIndex);
 
@@ -172,4 +187,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
 	FInventoryItemStack EquippedBackpack;
+
+	UPROPERTY(VisibleAnywhere, Category = "Inventory|Equipment", meta = (AllowPrivateAccess = "true"))
+	FInventoryItemStack EquippedPlateCarrier;
 };

@@ -10,6 +10,7 @@
 #include "Components/Image.h"
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Inventory/BackpackStorage.h"
+#include "Components/Inventory/PlateCarrierStorage.h"
 #include "UI/Inventory/InventoryDragOperation.h"
 #include "Components/Nutrition/NutritionComponent.h"
 #include "Components/Radiation/RadiationComponent.h"
@@ -167,6 +168,29 @@ namespace InventoryUI
 		}
 		FString Properties;
 		const UInventoryItemDefinition* Def = Stack.Definition;
+		if (Def->ItemCategory == EInventoryItemCategory::Plate)
+		{
+			const FString ClassName = StaticEnum<EArmorProtectionClass>()->GetNameStringByValue(static_cast<int64>(Def->PlateProps.ProtectionClass));
+			AddPropertyLine(Properties, FString::Printf(TEXT("Класс защиты: %s"), *ClassName), TEXT("yellow"), bUseRichText);
+			const int32 MaxDurability = Def->GetPlateMaxDurability();
+			const float Percent = MaxDurability > 0 ? 100.0f * FMath::Clamp(Stack.PlateDurability, 0, MaxDurability) / MaxDurability : 0.0f;
+			AddPropertyLine(Properties, FString::Printf(TEXT("Прочность: %.0f%%"), Percent),
+				Percent > 0 ? TEXT("green") : TEXT("red"), bUseRichText);
+			return Properties;
+		}
+		if (Def->ItemCategory == EInventoryItemCategory::PlateCarrier)
+		{
+			const UPlateCarrierStorage* Holder = Stack.PlateCarrierStorage;
+			if (Holder && Holder->HasPlate())
+			{
+				AddPropertyLine(Properties, FString::Printf(TEXT("Плита: %s"), *Holder->Plate.Definition->DisplayName.ToString()),
+					TEXT("yellow"), bUseRichText);
+				AddPropertyLine(Properties, FString::Printf(TEXT("Прочность плиты: %.0f%%"), Holder->GetPlateDurabilityPercent()),
+					Holder->Plate.PlateDurability > 0 ? TEXT("green") : TEXT("red"), bUseRichText);
+			}
+			else AddPropertyLine(Properties, TEXT("Плита не установлена"), TEXT("yellow"), bUseRichText);
+			return Properties;
+		}
 		if (Stack.BackpackStorage)
 		{
 			const auto& Grid = Stack.BackpackStorage->Grid;
@@ -297,6 +321,7 @@ void UInventoryWidget::NativeOnInitialized()
 	SetIsFocusable(true);
 	PrepareFixedAspectImages();
 	if (Button_Backpack) Button_Backpack->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackSlotClicked);
+	if (Button_453) Button_453->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleArmorSlotClicked);
 	if (BackpackUnequip) BackpackUnequip->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleBackpackUnequip);
 	if (DetailsTransfer) DetailsTransfer->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::HandleTransferClicked);
 	if (BackpackGridScroll) BackpackGridScroll->OnUserScrolled.AddUniqueDynamic(this, &UInventoryWidget::HandleInventoryGridScrolled);
@@ -652,6 +677,7 @@ void UInventoryWidget::RefreshInventory()
         TEXT("%s / 30 кг"), *InventoryUI::FormatWeight(Inventory->GetTotalWeightGrams()))));
     UpdateSelectionPanel();
     UpdateWeaponSlots();
+	UpdateArmorSlot();
 }
 
 void UInventoryWidget::UpdateSelectionPanel()
@@ -678,11 +704,21 @@ void UInventoryWidget::UpdateSelectionPanel()
 		: FText::FromString(TEXT("НЕТ ПРЕДМЕТА")));
 
 	const bool bBackpack = SelectedStack && SelectedStack->BackpackStorage;
-	const bool bUsable = bBackpack || (SelectedStack && SelectedStack->Definition &&
+	const bool bArmor = SelectedStack && SelectedStack->Definition &&
+		(SelectedStack->Definition->ItemCategory == EInventoryItemCategory::Plate ||
+		 SelectedStack->Definition->ItemCategory == EInventoryItemCategory::PlateCarrier);
+	const bool bUsable = bBackpack || bArmor || (SelectedStack && SelectedStack->Definition &&
 		SelectedStack->Definition->UsageType != EItemUsageType::None);
 	if (DetailsUse) DetailsUse->SetIsEnabled(bUsable);
 	if (ContextUse) ContextUse->SetIsEnabled(bUsable);
-	const FText UseLabel = FText::FromString(bBackpack ? TEXT("Надеть рюкзак") : TEXT("Использовать"));
+	const bool bInstalledPlate = Inventory && Inventory->HasEquippedPlateCarrier() &&
+		Inventory->GetEquippedPlateCarrier().PlateCarrierStorage &&
+		Inventory->GetEquippedPlateCarrier().PlateCarrierStorage->HasPlate();
+	const FText UseLabel = FText::FromString(bBackpack ? TEXT("Надеть рюкзак") : bArmor ?
+		(SelectedStack->Definition->ItemCategory == EInventoryItemCategory::Plate
+			? (bInstalledPlate ? TEXT("Достать старую плиту") : TEXT("Установить плиту"))
+			: (Inventory && Inventory->HasEquippedPlateCarrier() ? TEXT("Снять плитник") : TEXT("Надеть плитник")))
+		: TEXT("Использовать"));
 	if (DetailsUseLabel) DetailsUseLabel->SetText(UseLabel);
 	if (ContextUse) if (auto* Label = Cast<UTextBlock>(ContextUse->GetContent())) Label->SetText(UseLabel);
 	if (DetailsTransfer) DetailsTransfer->SetIsEnabled(bHasSelection && !bBackpack && Inventory->HasEquippedBackpack());
@@ -693,7 +729,7 @@ void UInventoryWidget::UpdateSelectionPanel()
 	{
 		// Описание + применение
 		FString DescriptionText = InventoryUI::GetItemDescription(*SelectedStack).ToString();
-		const FString UsageText = SelectedStack->Definition
+		const FString UsageText = SelectedStack->Definition && !bArmor
 			? InventoryUI::GetUsageTypeName(SelectedStack->Definition->UsageType)
 			: FString();
 		if (!UsageText.IsEmpty())
@@ -925,6 +961,12 @@ void UInventoryWidget::HandleUseClicked()
     const auto* Stack = GetSelectedStack();
     if (!Stack) return;
     if (Stack->BackpackStorage) { HandleBackpackSlotClicked(); return; }
+	if (Stack->Definition && (Stack->Definition->ItemCategory == EInventoryItemCategory::Plate ||
+		Stack->Definition->ItemCategory == EInventoryItemCategory::PlateCarrier))
+	{
+		HandleArmorSlotClicked();
+		return;
+	}
     if (auto* Character = Cast<AMainCharacter>(GetOwningPlayerPawn()))
         Character->UseItemFromStorage(SelectedStorage, SelectedStackIndex);
     else if (SelectedStorage == EInventoryStorage::Base) OnItemUsed.Broadcast(SelectedItemId);
@@ -962,6 +1004,54 @@ void UInventoryWidget::HandleCloseClicked()
 void UInventoryWidget::HandleWeapSlingClicked()
 {
 	HandleWeaponSlotClicked(EWeaponEquipmentSlot::Sling);
+}
+
+void UInventoryWidget::UpdateArmorSlot()
+{
+	if (!Inventory || !Image_894) return;
+	const FInventoryItemStack Carrier = Inventory->GetEquippedPlateCarrier();
+	UTexture2D* Texture = Carrier.IsValid() && Carrier.Definition && Carrier.Definition->InventoryIcon
+		? Carrier.Definition->InventoryIcon.Get()
+		: LoadObject<UTexture2D>(nullptr, TEXT("/Game/AnlightContent/UI/Inventory/EquipmentIcons/T_Equipment_Armor.T_Equipment_Armor"));
+	if (Texture) Image_894->SetBrushFromTexture(Texture, false);
+	if (Button_453)
+	{
+		FString Tooltip = TEXT("Плитник: выберите его в инвентаре и нажмите здесь. Выберите плиту и нажмите ещё раз.");
+		if (Carrier.IsValid() && Carrier.PlateCarrierStorage)
+		{
+			const auto* Holder = Carrier.PlateCarrierStorage.Get();
+			Tooltip = Holder->HasPlate()
+				? FString::Printf(TEXT("%s • %s • %.0f%%. Нажмите, чтобы достать плиту."),
+					*Carrier.Definition->DisplayName.ToString(), *Holder->Plate.Definition->DisplayName.ToString(),
+					Holder->GetPlateDurabilityPercent())
+				: TEXT("Плитник без плиты. Выберите плиту и нажмите слот; без выбранной плиты снимите плитник.");
+		}
+		Button_453->SetToolTipText(FText::FromString(Tooltip));
+	}
+}
+
+void UInventoryWidget::HandleArmorSlotClicked()
+{
+	HideContextMenu();
+	if (!Inventory) return;
+	const FInventoryItemStack* Selected = GetSelectedStack();
+	bool bSuccess = false;
+	if (Selected && Selected->Definition && Selected->Definition->ItemCategory == EInventoryItemCategory::PlateCarrier)
+		bSuccess = Inventory->HasEquippedPlateCarrier()
+			? Inventory->UnequipPlateCarrier() : Inventory->EquipPlateCarrier(SelectedStorage, SelectedStackIndex);
+	else if (Selected && Selected->Definition && Selected->Definition->ItemCategory == EInventoryItemCategory::Plate)
+	{
+		const FInventoryItemStack Carrier = Inventory->GetEquippedPlateCarrier();
+		bSuccess = Carrier.PlateCarrierStorage && Carrier.PlateCarrierStorage->HasPlate()
+			? Inventory->RemovePlate() : Inventory->InsertPlate(SelectedStorage, SelectedStackIndex);
+	}
+	else if (Inventory->HasEquippedPlateCarrier())
+	{
+		const auto Carrier = Inventory->GetEquippedPlateCarrier();
+		bSuccess = Carrier.PlateCarrierStorage && Carrier.PlateCarrierStorage->HasPlate()
+			? Inventory->RemovePlate() : Inventory->UnequipPlateCarrier();
+	}
+	ShowActionResult(bSuccess, FText::FromString(TEXT("Не удалось изменить броню: проверьте плиту и свободное место в инвентаре.")));
 }
 
 void UInventoryWidget::HandleWeapSecondClicked()

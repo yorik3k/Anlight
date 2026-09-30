@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Engine/DataTable.h"
 #include "InventoryItemDefinition.generated.h"
 
 class AInventoryWorldItem;
@@ -19,7 +20,69 @@ enum class EInventoryItemCategory : uint8
 	Weapon,
 	Armor,
 	Ammo,
-	Backpack
+	Backpack,
+	Plate,
+	PlateCarrier
+};
+
+UENUM(BlueprintType)
+enum class EArmorPlateMaterial : uint8
+{
+	Steel,
+	Ceramic,
+	Composite
+};
+
+UENUM(BlueprintType)
+enum class EArmorProtectionClass : uint8
+{
+	BR1,
+	BR2,
+	BR3,
+	BR4,
+	BR5,
+	BR6
+};
+
+USTRUCT(BlueprintType)
+struct FPlateMaterialBalanceRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = "1"))
+	int32 MaxDurability = 10000;
+};
+
+USTRUCT(BlueprintType)
+struct FPlateClassBalanceRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	// Multiplier applied to torso damage: 0.6 means 40% is absorbed.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float DamageMultiplier = 0.6f;
+};
+
+USTRUCT(BlueprintType)
+struct FArmorPlateProperties
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate")
+	EArmorPlateMaterial Material = EArmorPlateMaterial::Steel;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate")
+	EArmorProtectionClass ProtectionClass = EArmorProtectionClass::BR1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate")
+	TObjectPtr<UDataTable> MaterialBalance;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate")
+	TObjectPtr<UDataTable> ClassBalance;
+
+	// -1 takes the class row. A custom plate may override that multiplier.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Plate", meta = (ClampMin = "-1.0", ClampMax = "1.0"))
+	float DamageMultiplierOverride = -1.0f;
 };
 
 UENUM(BlueprintType)
@@ -183,22 +246,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World")
 	FTransform WorldMeshTransform = FTransform::Identity;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item", meta = (EditCondition = "ItemCategory != EInventoryItemCategory::Plate && ItemCategory != EInventoryItemCategory::PlateCarrier", EditConditionHides))
 	EItemUsageType UsageType = EItemUsageType::None;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Medicine",
-		meta = (EditCondition = "UsageType == EItemUsageType::PrimitiveMedkit || UsageType == EItemUsageType::TourniquetType || UsageType == EItemUsageType::PainkillerItem || UsageType == EItemUsageType::Antidote"))
+		meta = (EditCondition = "UsageType == EItemUsageType::PrimitiveMedkit || UsageType == EItemUsageType::TourniquetType || UsageType == EItemUsageType::PainkillerItem || UsageType == EItemUsageType::Antidote", EditConditionHides))
 	FMedicineProperties MedicineProps;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Radiation",
-		meta = (EditCondition = "UsageType == EItemUsageType::Radioprotector || UsageType == EItemUsageType::Radioreducer"))
+		meta = (EditCondition = "UsageType == EItemUsageType::Radioprotector || UsageType == EItemUsageType::Radioreducer || ItemCategory == EInventoryItemCategory::Plate", EditConditionHides))
 	FRadiationProperties RadiationProps;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Food",
-		meta = (EditCondition = "UsageType == EItemUsageType::Food || UsageType == EItemUsageType::Water"))
+		meta = (EditCondition = "UsageType == EItemUsageType::Food || UsageType == EItemUsageType::Water", EditConditionHides))
 	FFoodProperties FoodProps;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Weapon",
-		meta = (EditCondition = "ItemCategory == EInventoryItemCategory::Weapon"))
+		meta = (EditCondition = "ItemCategory == EInventoryItemCategory::Weapon", EditConditionHides))
 	FWeaponProperties WeaponProps;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Plate",
+		meta = (EditCondition = "ItemCategory == EInventoryItemCategory::Plate", EditConditionHides))
+	FArmorPlateProperties PlateProps;
+
+	int32 GetPlateMaxDurability() const;
+	float GetPlateDamageMultiplier() const;
 };

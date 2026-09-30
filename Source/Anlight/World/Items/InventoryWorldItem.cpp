@@ -4,6 +4,7 @@
 
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Inventory/BackpackStorage.h"
+#include "Components/Inventory/PlateCarrierStorage.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -102,7 +103,10 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 	ItemDefinition = Definition;
 	ItemStack.ItemId = Definition->ItemId;
 	ItemStack.Quantity = FMath::Max(1, Quantity);
-	ItemStack.MaxStackSize = Definition->ItemCategory == EInventoryItemCategory::Weapon
+	ItemStack.MaxStackSize = (Definition->ItemCategory == EInventoryItemCategory::Weapon ||
+		Definition->ItemCategory == EInventoryItemCategory::Backpack ||
+		Definition->ItemCategory == EInventoryItemCategory::Plate ||
+		Definition->ItemCategory == EInventoryItemCategory::PlateCarrier)
 		? 1
 		: FMath::Max(1, Definition->MaxStackSize);
 	ItemStack.Width = FMath::Max(1, Definition->Width);
@@ -118,6 +122,7 @@ void AInventoryWorldItem::InitializeItemDefinition(UInventoryItemDefinition* Def
 	}
 	ItemStack.Definition = Definition;
 	UBackpackStorage::InitializeInstance(ItemStack);
+	UPlateCarrierStorage::InitializeInstance(ItemStack);
 
 	// Data Asset может сразу дать модели оружия или предмета нужный вид в мире.
 	// Если WorldMesh не назначен, оставляем модель из Blueprint или тестовый куб.
@@ -146,6 +151,7 @@ int32 AInventoryWorldItem::PickUp(UInventoryComponent* TargetInventory)
 		// Ownership has passed to the inventory. The dead actor must not retain
 		// a second usable copy of the same storage.
 		ItemStack.BackpackStorage = nullptr;
+		ItemStack.PlateCarrierStorage = nullptr;
 		Destroy();
 	}
 

@@ -8,6 +8,7 @@
 class AInventoryWorldItem;
 class UInventoryItemDefinition;
 class UBackpackStorage;
+class UPlateCarrierStorage;
 
 UENUM(BlueprintType)
 enum class EInventoryStorage : uint8
@@ -38,6 +39,14 @@ struct ANLIGHT_API FInventoryItemStack
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Instanced, Category = "Inventory|Backpack")
 	TObjectPtr<UBackpackStorage> BackpackStorage;
+
+	// Per-instance carrier contents, preserved when equipped, moved or dropped.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Instanced, Category = "Inventory|Armor")
+	TObjectPtr<UPlateCarrierStorage> PlateCarrierStorage;
+
+	// -1 means a new plate; an initialized plate keeps this value when moved.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory|Armor")
+	int32 PlateDurability = -1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
 	FName ItemId = NAME_None;

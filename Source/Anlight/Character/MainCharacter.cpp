@@ -467,6 +467,8 @@ void AMainCharacter::UseItemFromStorage(EInventoryStorage Storage, int32 StackIn
     if (!Items.IsValidIndex(StackIndex) || !Items[StackIndex].Definition) return;
     // Copy: removal broadcasts UI updates and may invalidate the original array.
     const FInventoryItemStack Stack = Items[StackIndex];
+	if (Stack.Definition->ItemCategory == EInventoryItemCategory::Plate ||
+		Stack.Definition->ItemCategory == EInventoryItemCategory::PlateCarrier) return;
         switch (Stack.Definition->UsageType)
         {
         case EItemUsageType::PrimitiveMedkit:

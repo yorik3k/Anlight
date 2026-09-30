@@ -1,5 +1,6 @@
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Inventory/BackpackStorage.h"
+#include "Components/Inventory/PlateCarrierStorage.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Items/InventoryItemDefinition.h"
@@ -36,7 +37,7 @@ namespace BackpackInventory
 	{
 		if (X < 0 && Y < 0)
 		{
-			if (!IsBackpack(Item))
+			if (!IsBackpack(Item) && !Item.PlateCarrierStorage && Item.PlateDurability < 0)
 			{
 				for (auto& Other : Items)
 				{
@@ -185,7 +186,8 @@ bool UInventoryComponent::TransferItem(EInventoryStorage From, int32 StackIndex,
 int32 UInventoryComponent::AddItemStack(const FInventoryItemStack& Stack)
 {
 	if (!Stack.IsValid()) return 0;
-	if (!BackpackInventory::IsBackpack(Stack))
+	if (!BackpackInventory::IsBackpack(Stack) && (!Stack.Definition ||
+		(Stack.Definition->ItemCategory != EInventoryItemCategory::Plate && Stack.Definition->ItemCategory != EInventoryItemCategory::PlateCarrier)))
 	{
 		return AddItemInternal(Stack.ItemId, Stack.Quantity, Stack.MaxStackSize, Stack.WorldItemClass,
 			Stack.Definition, Stack.Width, Stack.Height, Stack.RotationQuarterTurns);
@@ -199,6 +201,7 @@ int32 UInventoryComponent::AddItemStack(const FInventoryItemStack& Stack)
 	}
 	FInventoryItemStack Item = Stack;
 	UBackpackStorage::InitializeInstance(Item);
+	UPlateCarrierStorage::InitializeInstance(Item);
 	int32 Container, X, Y;
 	if (!FindFreeSpace(Item, Container, X, Y)) return 0;
 	Item.ContainerIndex = Container;
@@ -211,12 +214,13 @@ int32 UInventoryComponent::AddItemStack(const FInventoryItemStack& Stack)
 
 int32 UInventoryComponent::AddToEquippedBackpack(const FInventoryItemStack& Prototype, int32 Quantity)
 {
-	if (!HasEquippedBackpack() || BackpackInventory::IsBackpack(Prototype)) return 0;
+	if (!HasEquippedBackpack() || BackpackInventory::IsBackpack(Prototype) || Prototype.PlateCarrierStorage) return 0;
 	auto& Items = EquippedBackpack.BackpackStorage->Items;
 	int32 Remaining = Quantity;
 	for (auto& Item : Items)
 	{
-		if (Item.ItemId != Prototype.ItemId || Item.Definition != Prototype.Definition || Item.MaxStackSize != Prototype.MaxStackSize) continue;
+		if (Item.ItemId != Prototype.ItemId || Item.Definition != Prototype.Definition || Item.MaxStackSize != Prototype.MaxStackSize ||
+			Item.PlateDurability >= 0 || Prototype.PlateDurability >= 0) continue;
 		const int32 Added = FMath::Min(Remaining, FMath::Max(0, Item.MaxStackSize - Item.Quantity));
 		Item.Quantity += Added;
 		Remaining -= Added;
@@ -225,7 +229,9 @@ int32 UInventoryComponent::AddToEquippedBackpack(const FInventoryItemStack& Prot
 	{
 		auto Item = Prototype;
 		Item.Quantity = FMath::Min(Remaining, Prototype.MaxStackSize);
+		if (Item.PlateDurability >= 0) Item.InstanceId = FGuid::NewGuid();
 		UBackpackStorage::InitializeInstance(Item);
+		UPlateCarrierStorage::InitializeInstance(Item);
 		if (!BackpackInventory::Insert(Items, GetStorageGrid(EInventoryStorage::Backpack), Item)) break;
 		Remaining -= Item.Quantity;
 	}
@@ -237,7 +243,8 @@ bool UInventoryComponent::RemoveFromStack(EInventoryStorage Storage, int32 Stack
 	auto* Items = GetMutableItems(Storage);
 	if (!Items || !Items->IsValidIndex(StackIndex) || Quantity < 1 || Quantity > (*Items)[StackIndex].Quantity) return false;
 	// Generic consumption must never silently destroy a container and its contents.
-	if (BackpackInventory::IsBackpack((*Items)[StackIndex])) return false;
+	if (BackpackInventory::IsBackpack((*Items)[StackIndex]) || (*Items)[StackIndex].PlateCarrierStorage ||
+		(*Items)[StackIndex].PlateDurability >= 0) return false;
 	(*Items)[StackIndex].Quantity -= Quantity;
 	if ((*Items)[StackIndex].Quantity == 0) Items->RemoveAt(StackIndex);
 	OnInventoryChanged.Broadcast();
@@ -283,7 +290,9 @@ int32 UInventoryComponent::GetStackWeightGrams(const FInventoryItemStack& Stack)
 	{
 		// No recursion: nested backpacks are prohibited.
 		for (const auto& Item : Stack.BackpackStorage->Items)
-			Weight += (Item.Definition ? Item.Definition->WeightGrams : 500) * Item.Quantity;
+			Weight += GetStackWeightGrams(Item);
 	}
+	if (Stack.PlateCarrierStorage && Stack.PlateCarrierStorage->HasPlate())
+		Weight += GetStackWeightGrams(Stack.PlateCarrierStorage->Plate);
 	return Weight;
 }

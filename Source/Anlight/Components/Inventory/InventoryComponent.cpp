@@ -2,6 +2,7 @@
 
 #include "Components/Inventory/InventoryComponent.h"
 #include "Components/Inventory/BackpackStorage.h"
+#include "Components/Inventory/PlateCarrierStorage.h"
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -48,7 +49,8 @@ int32 UInventoryComponent::AddItemDefinition(UInventoryItemDefinition* ItemDefin
 	return AddItemInternal(
 		ItemDefinition->ItemId,
 		Quantity,
-		(ItemDefinition->ItemCategory == EInventoryItemCategory::Weapon || ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack)
+		(ItemDefinition->ItemCategory == EInventoryItemCategory::Weapon || ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack ||
+		 ItemDefinition->ItemCategory == EInventoryItemCategory::Plate || ItemDefinition->ItemCategory == EInventoryItemCategory::PlateCarrier)
 			? 1
 			: ItemDefinition->MaxStackSize,
 		ItemDefinition->WorldItemClass,
@@ -75,7 +77,8 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 	for (FInventoryItemStack& Stack : ItemStacks)
 	{
 		if (Stack.ItemId != ItemId || Stack.Quantity >= Stack.MaxStackSize || Stack.BackpackStorage ||
-			(ItemDefinition && ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack))
+			(ItemDefinition && (ItemDefinition->ItemCategory == EInventoryItemCategory::Backpack ||
+			 ItemDefinition->ItemCategory == EInventoryItemCategory::Plate || ItemDefinition->ItemCategory == EInventoryItemCategory::PlateCarrier)))
 		{
 			continue;
 		}
@@ -113,6 +116,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		NewStack.Height = SafeHeight;
 		NewStack.RotationQuarterTurns = Rotation;
 		UBackpackStorage::InitializeInstance(NewStack);
+		UPlateCarrierStorage::InitializeInstance(NewStack);
 
 		// Ищем свободное место в сетке
 		int32 ContainerIdx, PosX, PosY;
@@ -132,7 +136,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 
 	// Pickups prefer the base inventory, then available space in the worn bag.
 	if (Remaining > 0 && HasEquippedBackpack() &&
-		(!ItemDefinition || ItemDefinition->ItemCategory != EInventoryItemCategory::Backpack))
+		(!ItemDefinition || (ItemDefinition->ItemCategory != EInventoryItemCategory::Backpack && ItemDefinition->ItemCategory != EInventoryItemCategory::PlateCarrier)))
 	{
 		FInventoryItemStack Prototype;
 		Prototype.ItemId = ItemId;
@@ -142,6 +146,7 @@ int32 UInventoryComponent::AddItemInternal(const FName ItemId, const int32 Quant
 		Prototype.Width = SafeWidth;
 		Prototype.Height = SafeHeight;
 		Prototype.RotationQuarterTurns = Rotation;
+		UPlateCarrierStorage::InitializeInstance(Prototype);
 		Remaining -= AddToEquippedBackpack(Prototype, Remaining);
 	}
 	const int32 Added = Quantity - Remaining;
@@ -166,7 +171,8 @@ int32 UInventoryComponent::RemoveItem(const FName ItemId, const int32 Quantity)
 	for (int32 Index = ItemStacks.Num() - 1; Index >= 0 && Remaining > 0; --Index)
 	{
 		FInventoryItemStack& Stack = ItemStacks[Index];
-		if (Stack.ItemId != ItemId || Stack.BackpackStorage)
+		if (Stack.ItemId != ItemId || Stack.BackpackStorage || Stack.PlateCarrierStorage ||
+			Stack.PlateDurability >= 0)
 		{
 			continue;
 		}
@@ -444,11 +450,12 @@ bool UInventoryComponent::HasEquippedWeapon(const EWeaponEquipmentSlot Slot) con
 
 bool UInventoryComponent::DropItem(const FName ItemId, const int32 Quantity, const float ForwardDistance)
 {
-	// An ItemId cannot distinguish identical backpacks. Legacy callers may drop
+	// An ItemId cannot distinguish physical containers or worn plates. Legacy callers may drop
 	// a single unambiguous instance only; UI uses DropStack for the exact selection.
 	for (int32 Index = 0; Index < ItemStacks.Num(); ++Index)
 	{
-		if (ItemStacks[Index].ItemId == ItemId && ItemStacks[Index].BackpackStorage)
+		if (ItemStacks[Index].ItemId == ItemId && (ItemStacks[Index].BackpackStorage ||
+			ItemStacks[Index].PlateCarrierStorage || ItemStacks[Index].PlateDurability >= 0))
 		{
 			return Quantity == 1 && GetItemCount(ItemId) == 1 &&
 				DropStack(EInventoryStorage::Base, Index, 1, ForwardDistance);
@@ -531,5 +538,6 @@ int32 UInventoryComponent::GetStorageWeightGrams(EInventoryStorage Storage) cons
 
 int32 UInventoryComponent::GetEquippedWeightGrams() const
 {
-	return GetStackWeightGrams(EquippedBackpack) + GetStackWeightGrams(SlingWeapon) + GetStackWeightGrams(SecondaryWeapon);
+	return GetStackWeightGrams(EquippedBackpack) + GetStackWeightGrams(SlingWeapon) +
+		GetStackWeightGrams(SecondaryWeapon) + GetStackWeightGrams(EquippedPlateCarrier);
 }
