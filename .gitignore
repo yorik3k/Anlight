@@ -1,3 +1,11 @@
+# Assets are exchanged through Lore, not Git.
+Content/
+RawContent/
+Plugins/**/Content/
+SourceArt/**/*.png
+/logo.png
+.lore/
+
 # Visual Studio
 .vs/
 .vscode/

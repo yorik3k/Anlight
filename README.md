@@ -1,6 +1,10 @@
 
 # 🕯️ Anlight — hardcore survival in the Zone. Fighting is not the answer.
 
+## Source and assets
+
+Code, configuration, and documentation are versioned in GitHub (`master`). Unreal assets in `Content/`, source images in `SourceArt/`, and `logo.png` are versioned in Lore (`main`) at `grpc://sertiz.ru:41337/Anlight`. A fresh Git checkout needs the Lore assets copied into the corresponding project paths before opening it in Unreal. Do not commit those binary assets to Git.
+
 The Zone is unpredictable, and you’re not a hero here at all — just an ordinary “visitor”.
 Respect Her, and she will have mercy on you...
 

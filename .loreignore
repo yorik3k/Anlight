@@ -1,0 +1,31 @@
+# === Сгенерированное движком (не коммитить) ===
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+
+# === IDE и ОС ===
+.vs/
+.idea/
+.vscode/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+.DS_Store
+Thumbs.db
+
+# === Плагины: игнорируем только сгенерированное ===
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# === Git (Lore не должен отслеживать .git и вложенные репозитории) ===
+.git/
+**/.git/
+
+# === Персональные настройки редактора (не коммитить) ===
+Config/DefaultEditorPerProjectUserSettings.ini
+Config/*UserSettings.ini
