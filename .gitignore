@@ -1,0 +1,17 @@
+# Unreal Engine generated
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# IDE
+.vs/
+.idea/
+.vscode/
+compile_commands.json
+Makefile
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
