@@ -47,11 +47,54 @@ void UHealthComponent::BeginPlay()
 		UE_LOG(LogTemp, Fatal, TEXT("TMap<BodyParts> is empty!"));
 		return;
 	}
+
+	for(TPair<EBodyPart, FBodyParts>& Pair:BodyParts)
+	{
+
+		Pair.Value.CurrHealth = FMath::Clamp(Pair.Value.CurrHealth, 0.0f, Pair.Value.MaxHealth);
+
+	}
+
 	OnHealthUpdated.Broadcast();
+
+
 
 	
 }
 
+float UHealthComponent::GetHealth(EBodyPart Part) const
+{
+	const FBodyParts* FoundPart = BodyParts.Find(Part);
+
+	if(!FoundPart)
+	{
+		if(GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1001, 5.0f, FColor::Red, 
+				TEXT("HealthComponent::GetHealth : BodyPart not found!"));
+		}
+		return 0.0f;
+	}
+
+	return FoundPart->CurrHealth;
+	
+}
+
+float UHealthComponent::GetMaxHealth(EBodyPart Part) const
+{
+	const FBodyParts* FoundPart = BodyParts.Find(Part);
+
+	if(!FoundPart)
+	{
+		if(GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1002, 5.0f, FColor::Red, 
+				TEXT("HealthComponent::GetMaxHealth : BodyPart not found!"));	
+		}
+		return 0.0f;
+	}
+	return FoundPart->MaxHealth;
+}
 
 
 

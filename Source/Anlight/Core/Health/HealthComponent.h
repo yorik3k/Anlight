@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/Engine.h"
 #include "Core/Health/BodyPartTypes.h"
 #include "Core/Characters/AnlightCharacterConfig.h"
 
@@ -19,6 +20,11 @@ class ANLIGHT_API UHealthComponent : public UActorComponent
 public:	
 	// Sets default values for this component's properties
 	UHealthComponent();
+
+	// Return Curr Health
+	float GetHealth(EBodyPart Part) const;
+	// Return Max Health
+	float GetMaxHealth(EBodyPart Part) const;
 
 
 protected:
