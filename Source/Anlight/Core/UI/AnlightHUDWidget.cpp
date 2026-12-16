@@ -3,3 +3,9 @@
 
 #include "Core/UI/AnlightHUDWidget.h"
 
+void UAnlightHUDWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+
+    BarHealth_Head->SetPercent(0.5f);
+}
